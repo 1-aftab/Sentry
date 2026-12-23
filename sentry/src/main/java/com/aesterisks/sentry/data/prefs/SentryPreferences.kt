@@ -83,7 +83,7 @@ object SentryPreferences {
         "reply_mode", "direct_saved_contacts", "only_allowed_contacts", "allowed_contacts",
         "approval_scope", "otp_guard", "quota_date_key", "quota_ai_ok", "quota_ai_fail",
         "quota_fallback", "stat_approved", "stat_rejected", "pending_queue_json",
-        "acted_message_ids", "reject_fallback_idx",
+        "acted_message_ids", "reject_fallback_idx", "pause_mins",
     )
 
     // ---- master
@@ -92,8 +92,6 @@ object SentryPreferences {
     val enabledAt = pref("enabled_at", 0L)
     /** Gap between replies to one person. 0 = off. */
     val cooldownSecs = pref("cooldown_secs", 0)
-    /** How long a chat is left alone after the owner opens it or replies in it. 0 = off. */
-    val pauseMins = pref("pause_mins", 5)
     val excludedContacts = pref("excluded_contacts", "")
     /** Packages the engine listens to (WhatsApp on by default). */
     val appsEnabled = pref("apps_enabled", "com.whatsapp,com.whatsapp.w4b")

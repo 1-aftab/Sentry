@@ -10,6 +10,7 @@ object SentryAutoReplyHelper {
 
     const val WHATSAPP_PACKAGE = "com.whatsapp"
     const val WHATSAPP_BUSINESS_PACKAGE = "com.whatsapp.w4b"
+    const val INSTAGRAM_PACKAGE = "com.instagram.android"
     const val DEFAULT_FALLBACK_TEMPLATE = "Abhi busy hoon, thodi der mein baat karta hoon."
 
     private val BIDI_REGEX = Regex("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]")
@@ -52,12 +53,14 @@ object SentryAutoReplyHelper {
     fun isWhatsApp(packageName: String): Boolean =
         packageName == WHATSAPP_PACKAGE || packageName == WHATSAPP_BUSINESS_PACKAGE
 
+    fun isInstagram(packageName: String): Boolean = packageName == INSTAGRAM_PACKAGE
+
     /** Name shown in Stats and the daily report. */
     fun appName(packageName: String): String = when (packageName) {
         WHATSAPP_PACKAGE -> "WhatsApp"
         WHATSAPP_BUSINESS_PACKAGE -> "WhatsApp Business"
         "org.telegram.messenger" -> "Telegram"
-        "com.instagram.android" -> "Instagram"
+        INSTAGRAM_PACKAGE -> "Instagram"
         else -> packageName.substringAfterLast('.')
     }
 
@@ -168,6 +171,33 @@ object SentryAutoReplyHelper {
         }
 
         return Triple(false, null, cleanTitle)
+    }
+
+    /** [handle] is the conversation title when it names neither the other person nor a known group. */
+    data class InstagramChat(val isGroup: Boolean, val name: String, val handle: String = "") {
+        fun isOwner(sender: String?): Boolean =
+            handle.isNotEmpty() && cleanSenderDisplay(sender).equals(handle, ignoreCase = true)
+    }
+
+    /**
+     * Instagram puts the owner's own username in the conversation title of a private chat, so the
+     * title reads "my.username: Rahul". Only the group flag or a second person makes it a group.
+     *
+     * @param senders who wrote each message, without the owner's messages.
+     */
+    fun readInstagramChat(
+        rawTitle: String?, conversationTitle: String?, isGroupFlag: Boolean, senders: List<String?>,
+    ): InstagramChat {
+        val title = cleanSenderDisplay(rawTitle)
+        val conversation = cleanSenderDisplay(conversationTitle)
+        val people = senders.map(::cleanSenderDisplay).filter { it.isNotEmpty() }.distinctBy { it.lowercase(Locale.ROOT) }
+        val others = people.filterNot { it.equals(conversation, ignoreCase = true) }
+
+        if (isGroupFlag || others.size > 1) return InstagramChat(true, conversation.ifEmpty { title })
+        val name = others.firstOrNull()
+            ?: people.firstOrNull()
+            ?: title.removePrefix("$conversation: ").substringAfter(": ").trim().ifEmpty { title }
+        return InstagramChat(false, name, conversation.takeIf { !it.equals(name, ignoreCase = true) }.orEmpty())
     }
 
     /** True for app status lines and "3 new messages" summaries, which nobody actually sent. */

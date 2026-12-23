@@ -25,7 +25,6 @@ import com.aesterisks.sentry.ui.components.SubScreenScaffold
 @Composable
 fun SchedulesCooldownScreen() {
     val cooldownSecs by SentryPreferences.cooldownSecs.state.collectAsState()
-    val pauseMins by SentryPreferences.pauseMins.state.collectAsState()
     val scheduleOn by SentryPreferences.scheduleEnabled.state.collectAsState()
     val scheduleStart by SentryPreferences.scheduleStart.state.collectAsState()
     val scheduleEnd by SentryPreferences.scheduleEnd.state.collectAsState()
@@ -51,18 +50,6 @@ fun SchedulesCooldownScreen() {
                 ),
             )
             JHint("Off answers every message. If the other person also uses a bot, the two can keep answering each other, so set a gap if that happens.")
-        }
-
-        SectionLabel("WHEN YOU ANSWER YOURSELF")
-        JCard {
-            SegmentedRow(
-                options = listOf("0" to "Off", "5" to "5 min", "15" to "15 min", "30" to "30 min"),
-                selected = pauseMins.toString(),
-            ) { SentryPreferences.pauseMins.set(it.toInt()) }
-            JHint(
-                "Sentry leaves a chat alone for this long after you open it or reply in it. " +
-                    "Other chats keep getting replies. Needs Android 8 or newer.",
-            )
         }
 
         SectionLabel("QUIET HOURS")
