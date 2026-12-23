@@ -29,7 +29,7 @@ import com.aesterisks.sentry.data.activity.QuotaClock
 import com.aesterisks.sentry.data.activity.QuotaLimit
 import com.aesterisks.sentry.data.activity.TotalName
 import com.aesterisks.sentry.data.automation.SentryAutoReplyManager
-import com.aesterisks.sentry.data.gemini.GeminiApi
+import com.aesterisks.sentry.data.gemini.GeminiModels
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.theme.Ink
 import com.aesterisks.sentry.ui.components.JDivider
@@ -202,7 +202,8 @@ private fun QuotaRows(today: String) {
         .collectAsState(emptyList())
     val used by remember(today) { ActivityLog.dao.watchRequestsByModel(today) }.collectAsState(emptyList())
 
-    val models = GeminiApi.MODELS.filter { m -> used.any { it.model == m } || limits.any { it.model == m } }
+    val models = (GeminiModels.list() + used.map { it.model }).distinct()
+        .filter { m -> used.any { it.model == m } || limits.any { it.model == m } }
     models.forEach { model ->
         val limit = limits.firstOrNull { it.model == model }
         val count = used.firstOrNull { it.model == model }?.count ?: 0

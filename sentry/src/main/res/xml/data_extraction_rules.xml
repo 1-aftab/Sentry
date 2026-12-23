@@ -1,14 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Activity records hold private messages, so they never leave the phone. -->
+<!-- Activity records, AI chats and the API key are private, so they are left out of backups. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="database" path="sentry_activity.db" />
         <exclude domain="database" path="sentry_activity.db-wal" />
         <exclude domain="database" path="sentry_activity.db-shm" />
+        <exclude domain="file" path="sentry_chat" />
+        <exclude domain="sharedpref" path="sentry_secret.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="database" path="sentry_activity.db" />
         <exclude domain="database" path="sentry_activity.db-wal" />
         <exclude domain="database" path="sentry_activity.db-shm" />
+        <exclude domain="file" path="sentry_chat" />
+        <exclude domain="sharedpref" path="sentry_secret.xml" />
     </device-transfer>
 </data-extraction-rules>

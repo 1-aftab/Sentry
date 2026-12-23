@@ -177,6 +177,9 @@ abstract class ActivityDao {
     @Query("SELECT * FROM events WHERE quotaDay = :day AND type IN (:types) ORDER BY ts DESC, id DESC LIMIT :limit")
     abstract fun watchEvents(day: String, types: List<String>, limit: Int): Flow<List<ActivityEvent>>
 
+    @Query("SELECT * FROM events WHERE ts >= :since AND type IN (:types) ORDER BY ts DESC, id DESC LIMIT :limit")
+    abstract suspend fun eventsSince(since: Long, types: List<String>, limit: Int): List<ActivityEvent>
+
     @Query("SELECT model, COUNT(*) AS count FROM events WHERE quotaDay = :day AND type = 'api_request' AND outcome != 'no_connection' GROUP BY model")
     abstract fun watchRequestsByModel(day: String): Flow<List<ModelCount>>
 

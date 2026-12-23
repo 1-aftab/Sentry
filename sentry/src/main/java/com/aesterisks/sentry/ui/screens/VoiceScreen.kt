@@ -34,9 +34,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -163,7 +165,7 @@ fun VoiceScreen() {
                                 color = Ink.text2,
                                 fontSize = 15.sp,
                                 fontStyle = FontStyle.Italic,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(horizontal = 24.dp),
                             )
                         } else {
@@ -176,7 +178,8 @@ fun VoiceScreen() {
                                 fontSize = 14.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier
-                                    .background(Ink.fill, RoundedCornerShape(999.dp))
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Ink.fill)
                                     .clickable { isMuted = voiceVm.toggleMute() }
                                     .padding(horizontal = 24.dp, vertical = 12.dp),
                             )
@@ -190,7 +193,7 @@ fun VoiceScreen() {
                     }
                 }
 
-                error?.let { Text(it, color = Ink.danger, fontSize = 13.5.sp) }
+                error?.let { Text(it, color = Ink.danger, fontSize = 13.5.sp, textAlign = TextAlign.Center) }
             }
         }
         Spacer(Modifier.height(8.dp))

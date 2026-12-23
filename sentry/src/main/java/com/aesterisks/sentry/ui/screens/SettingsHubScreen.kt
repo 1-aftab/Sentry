@@ -10,7 +10,6 @@ import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Reply
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,7 +27,7 @@ import com.aesterisks.sentry.ui.components.SubScreenScaffold
 import com.aesterisks.sentry.ui.nav.SentryNav
 import com.aesterisks.sentry.ui.nav.SubScreen
 
-/** Six organised settings sections + search across them. */
+/** The settings sections + search across them. */
 @Composable
 fun SettingsHubScreen() {
     var query by remember { mutableStateOf("") }
@@ -43,19 +42,14 @@ fun SettingsHubScreen() {
 
     val entries = listOf(
         Entry(
-            "General", "general theme notifications startup preferences",
+            "General", "general theme notifications startup preferences problem alerts",
             "Theme, notifications, startup",
             Icons.Outlined.Layers, SubScreen.General,
         ),
         Entry(
-            "AI & Personality", "ai personality gemini api key tone style examples provider",
-            "Provider, personality, tone, examples",
+            "AI & Personality", "ai personality gemini api key tone style examples provider model voice",
+            "API key, models, personality, tone",
             Icons.Outlined.SmartToy, SubScreen.AiPersonality,
-        ),
-        Entry(
-            "Auto-Reply", "automation rules excluded vip cooldown groups apps quiet hours",
-            "Rules, contacts, apps, schedules",
-            Icons.Outlined.Reply, SubScreen.AutoReplySettings,
         ),
         Entry(
             "System Authorizations", "system permissions battery accessibility microphone contacts notification access services",
@@ -106,16 +100,6 @@ fun SettingsHubScreen() {
                     )
                 }
             }
-        }
-
-        SectionLabel("SHORTCUTS")
-        RowCard {
-            NavRow(
-                icon = Icons.Outlined.Lock,
-                title = "Permissions",
-                subtitle = "Jump straight to System Authorizations",
-                onClick = { SentryNav.open(SubScreen.SystemAuth) },
-            )
         }
     }
 }

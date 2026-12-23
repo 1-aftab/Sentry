@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
 import com.aesterisks.sentry.BuildConfig
 import com.aesterisks.sentry.data.prefs.SentryPreferences
+import com.aesterisks.sentry.data.service.ProblemAlerts
 import com.aesterisks.sentry.theme.Ink
 import com.aesterisks.sentry.ui.components.JCard
 import com.aesterisks.sentry.ui.components.JHint
@@ -43,6 +45,8 @@ fun GeneralScreen() {
         mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
     }
 
+    val alerts by SentryPreferences.problemAlerts.state.collectAsState()
+
     SubScreenScaffold(title = "General", onBack = { SentryNav.back() }) {
         SectionLabel("APPEARANCE")
         RowCard {
@@ -59,7 +63,7 @@ fun GeneralScreen() {
             NavRow(
                 icon = Icons.Outlined.Notifications,
                 title = "App notifications",
-                subtitle = "Daily report and status",
+                subtitle = "Daily report, problems and status",
                 trailing = {
                     StatusPill(
                         if (notifOn) "On" else "Off",
@@ -79,18 +83,29 @@ fun GeneralScreen() {
             )
         }
 
+        JCard {
+            JSwitch(
+                title = "Problem alerts",
+                subtitle = "Tells you when Sentry can't see your messages, or when Gemini stops working or its daily quota runs out",
+                checked = alerts,
+            ) {
+                SentryPreferences.problemAlerts.set(it)
+                if (!it) ProblemAlerts.clearAll()
+            }
+        }
+
         SectionLabel("STARTUP")
         RowCard {
             NavRow(
                 icon = Icons.Outlined.PowerSettingsNew,
                 title = "Start with the phone",
-                subtitle = "Listener re-binds after reboot; toggle is remembered",
+                subtitle = "Sentry reconnects by itself after a restart",
                 trailing = { StatusPill("Automatic", Ink.success) },
             )
         }
 
         JCard {
-            JHint("Background protection and battery rules live in System Authorizations.")
+            JHint("Battery and other permissions are in Settings, System Authorizations.")
         }
     }
 }

@@ -43,7 +43,7 @@ fun AiReplyBehaviourScreen() {
         }
 
         JCard {
-            JHint("Personality, tone and writing examples live in Settings → AI & Personality.")
+            JHint("Personality, tone and writing examples live in Settings, AI & Personality.")
         }
     }
 }

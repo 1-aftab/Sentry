@@ -228,30 +228,4 @@ object SentryAutoReplyHelper {
     /** True inside the quiet window, which may run past midnight. */
     fun inQuietHours(hour: Int, start: Int, end: Int): Boolean =
         if (start <= end) hour in start until end else hour >= start || hour < end
-
-    fun generateContextualFallbackDraft(
-        incomingText: String,
-        defaultTemplate: String = DEFAULT_FALLBACK_TEMPLATE
-    ): String {
-        val clean = sanitizeText(incomingText).lowercase(Locale.ROOT)
-        val baseTemplate = sanitizeText(defaultTemplate).ifBlank { DEFAULT_FALLBACK_TEMPLATE }
-
-        return when {
-            clean.contains("good morning") || clean == "gm" || clean.startsWith("gm ") ->
-                "Good morning! Abhi thoda busy hoon, thodi der mein baat karta hoon."
-            clean.contains("good night") || clean == "gn" || clean.startsWith("gn ") ->
-                "Good night! Kal baat karte hain."
-            clean.contains("thank") || clean.contains("shukriya") || clean.contains("dhanyavad") || clean == "thx" ->
-                "You're welcome! 😊"
-            clean.contains("kaise ho") || clean.contains("kya haal") || clean.contains("how are you") ->
-                "Sab badhiya hai! Abhi thoda busy hoon, thodi der mein baat karte hain."
-            clean.contains("kahan") || clean.contains("where are you") || clean.contains("kab aa") ||
-                clean.contains("free ho") || clean.contains("call karu") ->
-                "Abhi thoda kaam mein hoon, free hote hi aapko call ya message karta hoon."
-            clean == "hi" || clean == "hello" || clean == "hey" || clean == "hii" ||
-                clean == "hlo" || clean.contains("namaste") || clean.contains("assalam") ->
-                "Hi! Abhi thoda busy hoon, thodi der mein reply karta hoon."
-            else -> baseTemplate
-        }
-    }
 }

@@ -4,203 +4,216 @@ import com.aesterisks.sentry.data.activity.ActivityLog
 import com.aesterisks.sentry.data.activity.EventType
 import com.aesterisks.sentry.data.gemini.GeminiApi
 import com.aesterisks.sentry.data.prefs.SentryPreferences
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Multi-conversation Gemini chat (Parts 5-6).
- *
- * Each conversation has isolated context; the active conversation starts
- * fresh on launch (Part 5.1). Titles are derived locally from the first
- * meaningful message — no extra Gemini request (Part 5.3).
- * External WhatsApp/Telegram auto-reply contexts never touch this store.
+ * The Chat tab's conversations with Gemini. Answers are written in the app's own scope, so leaving
+ * the tab or opening another conversation never loses one.
  */
 object GeminiChatManager {
-
-    data class Msg(val role: String, val text: String)
-
     private const val HISTORY_LIMIT = 30
 
-    /** null = brand-new unsaved chat (launch default, Part 5.1). */
+    /** An answer being written. Until it is done, [question] is shown instead of the saved messages. */
+    data class Writing(val question: List<ChatMessage>, val text: String = "")
+
+    /** Why the last answer failed. [question] is sent again by [retry]. */
+    data class Failure(val message: String, val question: List<ChatMessage>)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val jobs = ConcurrentHashMap<String, Job>()
+
+    /** null = a new conversation that has no messages yet. */
     private val _activeId = MutableStateFlow<String?>(null)
     val activeId: StateFlow<String?> = _activeId.asStateFlow()
 
-    private val _activeMessages = MutableStateFlow<List<Msg>>(emptyList())
-    val messages: StateFlow<List<Msg>> = _activeMessages.asStateFlow()
+    /** By conversation id. */
+    private val _writing = MutableStateFlow<Map<String, Writing>>(emptyMap())
+    val writing: StateFlow<Map<String, Writing>> = _writing.asStateFlow()
 
-    private val _busy = MutableStateFlow(false)
-    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+    private val _failures = MutableStateFlow<Map<String, Failure>>(emptyMap())
+    val failures: StateFlow<Map<String, Failure>> = _failures.asStateFlow()
 
-    private val _lastError = MutableStateFlow<String?>(null)
-    val lastError: StateFlow<String?> = _lastError.asStateFlow()
-
-    fun init(context: android.content.Context) {
-        ChatStore.init(context)
-    }
-
-    /** Clean new-chat interface — does not touch saved conversations. */
     fun startNewChat() {
         _activeId.value = null
-        _activeMessages.value = emptyList()
     }
 
     fun openConversation(id: String) {
-        val conv = ChatStore.get(id) ?: return
-        _activeId.value = id
-        _activeMessages.value = conv.messages.map { Msg(it.role, it.text) }
+        if (ChatStore.get(id) != null) _activeId.value = id
     }
 
-    fun renameConversation(id: String, title: String) = ChatStore.rename(id, title)
-    fun setPinned(id: String, pinned: Boolean) = ChatStore.setPinned(id, pinned)
-
     fun deleteConversation(id: String) {
+        stop(id)
         ChatStore.delete(id)
         if (_activeId.value == id) startNewChat()
     }
 
-    fun search(query: String): List<Conversation> {
-        val q = query.trim()
-        val all = ChatStore.conversations.value
-        if (q.isEmpty()) return all
-        return all.filter { c ->
-            c.title.contains(q, ignoreCase = true) ||
-                c.messages.any { it.text.contains(q, ignoreCase = true) }
-        }
+    fun deleteAll() {
+        jobs.keys.forEach(::stop)
+        ChatStore.deleteAll()
+        startNewChat()
     }
 
-    /** Sends one user turn on the active conversation. Null = success, else error text. */
-    suspend fun send(userText: String): String? = withContext(Dispatchers.IO) {
+    /** Returns false, and changes nothing, when it can't be sent now. The typed text must then stay. */
+    fun send(userText: String): Boolean {
         val text = userText.trim()
-        if (text.isEmpty()) return@withContext null
-        val apiKey = SentryPreferences.liveApiKey.value.trim()
-        if (apiKey.isBlank()) {
-            _lastError.value = "Add your Gemini API key in Settings → AI & Personality"
-            return@withContext "Add your Gemini API key first (Settings → AI & Personality)."
+        val id = _activeId.value
+        if (text.isEmpty() || SentryPreferences.liveApiKey.value.isBlank()) return false
+        if (id != null && id in _writing.value) return false
+        val message = ChatMessage("user", text)
+        val conversation = id?.let(ChatStore::get)
+        if (conversation == null) {
+            val created = ChatStore.create(titleFor(text), message)
+            _activeId.value = created.id
+            ask(created.id, created.messages)
+        } else {
+            val question = conversation.messages + message
+            ChatStore.setMessages(conversation.id, question)
+            ask(conversation.id, question)
         }
-
-        var convId = _activeId.value
-        if (convId == null) {
-            val conv = ChatStore.create(deriveTitle(text))
-            convId = conv.id
-            _activeId.value = convId
-        }
-
-        ask(convId, text)
+        return true
     }
 
-    // ---------------- message-level actions (Part 5.6) ----------------
-
-    /** User message edit & resend: truncates after the edited message, then resends. */
-    suspend fun editAndResend(index: Int, newText: String): String? {
-        if (index !in _activeMessages.value.indices) return null
-        val convId = _activeId.value ?: return null
-        val kept = _activeMessages.value.subList(0, index)
-        _activeMessages.value = kept
-        ChatStore.replaceMessages(
-            convId,
-            kept.mapIndexed { i, m -> ChatMessage(m.role, m.text, System.currentTimeMillis() - (kept.size - i)) }
-        )
-        return send(newText)
+    /** Asks again with a changed message. The old answer stays saved until the new one is complete. */
+    fun editAndResend(index: Int, newText: String) {
+        val conversation = _activeId.value?.let(ChatStore::get) ?: return
+        if (index !in conversation.messages.indices || newText.isBlank()) return
+        ask(conversation.id, conversation.messages.take(index) + ChatMessage("user", newText.trim()))
     }
 
-    /** Assistant regenerate: rolls back to before the prompting user message and re-asks. */
-    suspend fun regenerate(index: Int): String? {
-        val msgs = _activeMessages.value
-        if (index !in msgs.indices || msgs[index].role != "model") return null
-        val convId = _activeId.value ?: return null
-        val userIdx = (0 until index).lastOrNull { msgs[it].role == "user" } ?: return null
-        val kept = msgs.subList(0, userIdx)
-        val prompt = msgs[userIdx].text
-        _activeMessages.value = kept
-        ChatStore.replaceMessages(convId, kept.map { ChatMessage(it.role, it.text, System.currentTimeMillis()) })
-        if (SentryPreferences.liveApiKey.value.isBlank()) return "Add your Gemini API key first."
-        return withContext(Dispatchers.IO) { ask(convId, prompt) }
+    /** Writes a new answer to the question before [index]. The old one stays saved until it is complete. */
+    fun regenerate(index: Int) {
+        val conversation = _activeId.value?.let(ChatStore::get) ?: return
+        val asked = conversation.messages.take(index).indexOfLast { it.role == "user" }
+        if (asked >= 0) ask(conversation.id, conversation.messages.take(asked + 1))
+    }
+
+    fun retry() {
+        val id = _activeId.value ?: return
+        _failures.value[id]?.let { ask(id, it.question) }
+    }
+
+    fun dismissFailure() {
+        _activeId.value?.let { id -> _failures.update { it - id } }
     }
 
     fun deleteMessage(index: Int) {
-        val convId = _activeId.value ?: return
-        if (index !in _activeMessages.value.indices) return
-        val kept = _activeMessages.value.filterIndexed { i, _ -> i != index }
-        _activeMessages.value = kept
-        ChatStore.replaceMessages(convId, kept.map { ChatMessage(it.role, it.text, System.currentTimeMillis()) })
+        val conversation = _activeId.value?.let(ChatStore::get) ?: return
+        if (conversation.id in _writing.value) return
+        ChatStore.setMessages(conversation.id, conversation.messages.filterIndexed { i, _ -> i != index })
+        dismissFailure()
     }
 
-    /** Lightweight local title from the first meaningful message (Part 5.3). */
-    private fun deriveTitle(text: String): String {
-        val cleaned = text
-            .replace(Regex("[\\p{Punct}]+"), " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-        val stopwords = setOf(
-            "hi", "hello", "hey", "yo", "hola", "namaste", "sup", "ok", "okay",
-            "good morning", "good night", "gm", "gn", "test",
-        )
-        val meaningful = cleaned.split(" ")
-            .filter { it.length > 1 && !stopwords.contains(it.lowercase()) }
-            .take(6)
-            .joinToString(" ")
-        return when {
-            meaningful.isBlank() -> "General Discussion"
-            else -> meaningful.replaceFirstChar { it.uppercase() }.take(48)
+    /** Stops writing. What is there so far is kept, unless it would replace a complete older answer. */
+    fun stopWriting() {
+        val id = _activeId.value ?: return
+        val writing = _writing.value[id]
+        stop(id)
+        if (writing != null && writing.text.isNotBlank() && ChatStore.get(id)?.messages == writing.question) {
+            ChatStore.setMessages(id, writing.question + ChatMessage("model", writing.text.trim()))
         }
     }
 
-    /** Adds the user's message, asks Gemini and stores the answer. Null = success, else error text. */
-    private suspend fun ask(convId: String, text: String): String? {
-        _activeMessages.value = _activeMessages.value + Msg("user", text)
-        ChatStore.appendMessage(convId, ChatMessage("user", text, System.currentTimeMillis()))
-        _busy.value = true
-        try {
-            val payload = buildPayload(_activeMessages.value)
-            val result = GeminiApi.generate(
-                platform = ActivityLog.CHAT,
-                budgetMs = 90_000, attemptTimeoutMs = 45_000, disableThinking = false,
-            ) { payload }
-            val answer = result.text?.take(4000)
-            if (answer == null) {
-                _lastError.value = "Gemini unreachable (${result.error})"
-                return _lastError.value
+    private fun stop(id: String) {
+        jobs.remove(id)?.cancel()
+        _writing.update { it - id }
+        _failures.update { it - id }
+    }
+
+    private fun ask(id: String, question: List<ChatMessage>) {
+        stop(id)
+        val writing = Writing(question)
+        _writing.update { it + (id to writing) }
+        jobs[id] = scope.launch {
+            val result = try {
+                val payload = payload(question)
+                GeminiApi.generate(
+                    platform = ActivityLog.CHAT,
+                    budgetMs = 120_000, attemptTimeoutMs = 60_000, disableThinking = false,
+                    onText = { text ->
+                        // A late piece must not bring back an answer that was stopped.
+                        _writing.update { all -> if (all[id]?.question === question) all + (id to Writing(question, text)) else all }
+                    },
+                ) { payload }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                GeminiApi.Result(null, error = e.message ?: "unknown error")
             }
-            ChatStore.appendMessage(convId, ChatMessage("model", answer, System.currentTimeMillis()))
-            // The user may have opened another conversation while waiting.
-            if (_activeId.value == convId) _activeMessages.value = _activeMessages.value + Msg("model", answer)
-            ActivityLog.record(EventType.AI_REPLY, ActivityLog.CHAT, model = result.model)
-            _lastError.value = null
-            return null
-        } finally {
-            _busy.value = false
+            if (_writing.value[id]?.question !== question) return@launch
+
+            val complete = result.error.isEmpty()
+            val replacesOldAnswer = ChatStore.get(id)?.messages != question
+            if (result.text != null && (complete || !replacesOldAnswer)) {
+                ChatStore.setMessages(id, question + ChatMessage("model", result.text))
+                ActivityLog.record(EventType.AI_REPLY, ActivityLog.CHAT, model = result.model)
+            }
+            if (!complete) {
+                _failures.update { it + (id to Failure(explain(result), question)) }
+            }
+            _writing.update { it - id }
         }
     }
 
-    // ---------------- payload ----------------
+    private fun explain(result: GeminiApi.Result): String = when {
+        result.text != null -> "The connection dropped before the answer was complete."
+        result.error == "no internet" -> "No internet connection."
+        result.error == "daily limit reached" -> "Today's Gemini quota is used up."
+        result.error == "Gemini rejected the API key" -> "Google rejected your API key. Check it in Settings, AI and personality."
+        result.error.endsWith("is not available") -> "This Gemini model is not available. Choose another in Settings, AI and personality."
+        else -> "Gemini didn't answer (${result.error})."
+    }
 
-    private fun buildPayload(history: List<Msg>): String {
+    /** A short title from the first message, without another Gemini request. */
+    fun titleFor(text: String): String {
+        val words = text.replace(Regex("[^\\p{L}\\p{N}'’\\s]+"), " ").trim().split(Regex("\\s+"))
+        return words.take(6).joinToString(" ").take(48).trim()
+            .replaceFirstChar { it.uppercase() }
+            .ifBlank { text.trim().take(20) }
+    }
+
+    private suspend fun payload(messages: List<ChatMessage>): String {
         val persona = SentryPreferences.aiPersona.value.trim().take(300)
         val behaviour = SentryPreferences.personalityText.value.trim().take(300)
+        val recent = messages.takeLast(HISTORY_LIMIT)
+        // Follow-up questions like "and yesterday?" still need the records.
+        val records = if (recent.filter { it.role == "user" }.takeLast(3).any { ChatRecords.isAbout(it.text) }) {
+            runCatching { ChatRecords.today() }.getOrNull()
+        } else {
+            null
+        }
         val system = buildString {
             append("You are Sentry, a helpful assistant chatting with the owner of this phone. ")
+            append("Sentry also answers the owner's messages in other apps automatically. ")
             append("Answer naturally and helpfully, in the owner's language style (Hinglish or English). ")
-            append("Keep replies concise unless asked for detail. No markdown unless useful.\n")
+            append("Keep replies concise unless asked for detail. Use plain text, with simple lists when they help.\n")
             if (persona.isNotBlank()) append("About the owner: ").append(persona).append('\n')
             if (behaviour.isNotBlank()) append("Behaviour: ").append(behaviour).append('\n')
-            append("Never invent facts about the owner.")
+            append("Never invent facts about the owner.\n")
+            append(records ?: "You have no records of the owner's messages in this chat, so never claim to know who wrote or what was replied.")
         }
         val contents = JSONArray()
-        history.takeLast(HISTORY_LIMIT).forEach { m ->
+        recent.forEach { m ->
             contents.put(
                 JSONObject().put("role", if (m.role == "user") "user" else "model")
-                    .put("parts", JSONArray().put(JSONObject().put("text", m.text)))
+                    .put("parts", JSONArray().put(JSONObject().put("text", m.text))),
             )
         }
         return JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
             .put("contents", contents)
-            .put("generationConfig", JSONObject().put("temperature", 0.8).put("maxOutputTokens", 2048))
+            .put("generationConfig", JSONObject().put("temperature", 0.8).put("maxOutputTokens", 8192))
             .toString()
     }
 }

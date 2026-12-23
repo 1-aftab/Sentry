@@ -2,6 +2,7 @@ package com.aesterisks.sentry.data.activity
 
 import android.content.Context
 import android.util.Log
+import com.aesterisks.sentry.data.automation.LiveFeed
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -119,7 +120,11 @@ object ActivityLog {
     fun deleteDay(day: String) {
         val range = QuotaClock.range(day) ?: return
         forgetSafely()
-        scope.launch { dao.deleteBetween(range.first, range.last) }
+        scope.launch {
+            dao.deleteBetween(range.first, range.last)
+            // Shows the days that are left.
+            LiveFeed.load()
+        }
     }
 
     fun deleteAll() {
@@ -128,7 +133,10 @@ object ActivityLog {
     }
 
     /** Deleting also removes the "already answered" marks, so old messages must be ignored. */
-    private fun forgetSafely() = SentryPreferences.ignoreBefore.set(System.currentTimeMillis())
+    private fun forgetSafely() {
+        SentryPreferences.ignoreBefore.set(System.currentTimeMillis())
+        LiveFeed.clear()
+    }
 
     fun setLimit(model: String, limit: Int?) {
         scope.launch {

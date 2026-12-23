@@ -15,13 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.aesterisks.sentry.BuildConfig
-import com.aesterisks.sentry.theme.Ink
 import com.aesterisks.sentry.ui.components.JCard
 import com.aesterisks.sentry.ui.components.JHint
 import com.aesterisks.sentry.ui.components.NavRow
 import com.aesterisks.sentry.ui.components.RowCard
 import com.aesterisks.sentry.ui.components.SectionLabel
-import com.aesterisks.sentry.ui.components.StatusPill
 import com.aesterisks.sentry.ui.components.SubScreenScaffold
 import com.aesterisks.sentry.ui.nav.SentryNav
 import java.util.Locale
@@ -38,7 +36,6 @@ fun AboutScreen() {
                 icon = Icons.Outlined.Info,
                 title = "Sentry v${BuildConfig.VERSION_NAME}",
                 subtitle = "Build ${BuildConfig.VERSION_CODE}",
-                trailing = { StatusPill("Latest", Ink.accent) },
             )
         }
 

@@ -6,6 +6,7 @@ import kotlinx.coroutines.*
 import okhttp3.*
 import okio.ByteString
 import org.json.JSONArray
+import com.aesterisks.sentry.data.gemini.GeminiModels
 import com.aesterisks.sentry.data.prompt.ThoughtLeakFilter
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
@@ -57,11 +58,8 @@ class GeminiLiveWebSocket(
 
     private val client = sharedClient
 
-    private var activeModel: String = when (model) {
-        "models/gemini-3.8-live" -> "models/gemini-3.8-live"
-        "models/gemini-3.1-flash-live-preview" -> "models/gemini-3.1-flash-live-preview"
-        else -> if (model.isNotBlank()) model else "models/gemini-3.8-live"
-    }
+    private val defaultModel = "models/${GeminiModels.DEFAULT_VOICE}"
+    private var activeModel: String = model.ifBlank { defaultModel }
 
     private var webSocket: WebSocket? = null
     private val isConnected = AtomicBoolean(false)
@@ -219,11 +217,19 @@ class GeminiLiveWebSocket(
                         val isModelError = reason.contains("BidiGenerateContent", ignoreCase = true) ||
                                            reason.contains("not found", ignoreCase = true) ||
                                            reason.contains("not supported", ignoreCase = true)
-                        if (isModelError && activeModel != "models/gemini-3.8-live") {
-                            Log.w(TAG, "Model $activeModel rejected ($reason). Falling back to ${"models/gemini-3.8-live"}")
-                            activeModel = "models/gemini-3.8-live"
+                        if (isModelError && activeModel != defaultModel) {
+                            Log.w(TAG, "Model $activeModel rejected ($reason). Falling back to $defaultModel")
+                            activeModel = defaultModel
                             listener.onConnectionStateChanged("RECONNECTING...")
                             scheduleReconnect()
+                            return
+                        }
+                        if (reason.contains("not found", ignoreCase = true)) {
+                            // Retrying can't help, so say it instead of reconnecting forever.
+                            listener.onError(
+                                "Google no longer offers this voice model. Choose another one in Settings, AI and personality.",
+                                isFatal = true, errorCode = "MODEL_NOT_FOUND",
+                            )
                             return
                         }
                         if (setupCompatTier < 3 && !isApiKeyError) {
@@ -233,7 +239,9 @@ class GeminiLiveWebSocket(
                             scheduleReconnect()
                             return
                         }
-                        if (!isManuallyStopped.get()) {
+                        if (!isManuallyStopped.get() && consecutiveReconnects >= 5) {
+                            listener.onError("Google refused the call: $reason", isFatal = true, errorCode = "SETUP_REFUSED")
+                        } else if (!isManuallyStopped.get()) {
                             Log.w(TAG, "Gemini setup 1008 ($reason); retrying connection...")
                             listener.onConnectionStateChanged("RECONNECTING...")
                             scheduleReconnect()
