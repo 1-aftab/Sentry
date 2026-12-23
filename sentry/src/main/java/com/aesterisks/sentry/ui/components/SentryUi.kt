@@ -145,7 +145,9 @@ fun JDialog(
         onDismissRequest = onDismiss,
         containerColor = Ink.card,
         shape = RoundedCornerShape(20.dp),
-        title = { Text(title, color = Ink.text, fontSize = 17.sp, maxLines = 2) },
+        title = {
+            Text(title, color = Ink.text, fontSize = 17.sp, maxLines = 2, style = MaterialTheme.typography.titleMedium)
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp), content = content)
         },
