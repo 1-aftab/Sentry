@@ -6,7 +6,7 @@ class H(BaseHTTPRequestHandler):
         body=json.loads(self.rfile.read(int(self.headers['content-length'])))
         model=self.path.split('/models/')[1].split(':')[0]; prompt=body['contents'][-1]['parts'][0]['text']
         mode=open('mode').read().strip() if os.path.exists('mode') else ''
-        code=200; out={"candidates":[{"content":{"parts":[{"text":"AI says ok "+str(int(time.time()*1000)%100000)}]}}]}
+        code=200; out={"candidates":[{"content":{"parts":[{"text":"AI says ok "+"".join(chr(97+int(c)) for c in str(int(time.time()*1000)%100000))}]}}]}
         if mode=='daily' and model=='gemini-3.5-flash':
             code=429; out={"error":{"code":429,"details":[{"violations":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier","quotaValue":"20"}]}]}}
         if mode=='down': code=500; out={"error":{"code":500}}

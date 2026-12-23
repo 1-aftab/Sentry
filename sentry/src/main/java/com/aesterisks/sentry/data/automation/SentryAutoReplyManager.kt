@@ -148,6 +148,27 @@ object SentryAutoReplyManager {
         inbox.trySend { ingest(post) }
     }
 
+    /** Android hid the text, so Sentry can't answer. It is recorded, or the message would seem lost. */
+    fun onHidden(notificationKey: String, packageName: String, time: Long) {
+        inbox.trySend {
+            val apps = SentryPreferences.appsEnabled.value.split(',').map { it.trim() }
+            val chat = chatByNotification[notificationKey]
+            // The app also posts the notification again to show Sentry's own reply.
+            val ownReply = chat != null && System.currentTimeMillis() - chat.repliedAt < 5_000L
+            if (SentryPreferences.autoReplyEnabled.value && packageName in apps && !ownReply &&
+                time >= maxOf(SentryPreferences.enabledAt.value, SentryPreferences.ignoreBefore.value)
+            ) {
+                ActivityLog.record(
+                    EventType.SKIPPED, SentryAutoReplyHelper.appName(packageName),
+                    key = ActivityLog.hash("hidden|$notificationKey|$time"),
+                    sender = chat?.name ?: "Unknown sender", chatKey = chat?.key.orEmpty(),
+                    reason = "Android hid the text because it may contain a code",
+                    total = TotalName.WA_SKIPPED.takeIf { SentryAutoReplyHelper.isWhatsApp(packageName) },
+                )
+            }
+        }
+    }
+
     /**
      * The owner opened the chat: by tapping the notification, or because the messaging app
      * removed it itself, which happens when the chat is read on the phone or a linked computer.

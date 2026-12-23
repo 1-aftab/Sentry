@@ -3,6 +3,7 @@ package com.aesterisks.sentry.data.automation
 import android.app.Notification
 import android.app.Person
 import android.content.ComponentName
+import android.content.res.Resources
 import android.os.Build
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
@@ -69,6 +70,10 @@ class SentryNotificationListener : NotificationListenerService() {
         val extras = n.extras ?: return null
 
         val listed = readMessages(extras)
+        if ((listed.map { it.text } + plainText(extras)).any(::isHiddenByAndroid)) {
+            SentryAutoReplyManager.onHidden(sbn.key, sbn.packageName, n.`when`.takeIf { it > 0 } ?: sbn.postTime)
+            return null
+        }
         val structured = listed.isNotEmpty()
         val messages = listed.ifEmpty {
             val time = n.`when`.takeIf { it > 0 } ?: sbn.postTime
@@ -87,6 +92,19 @@ class SentryNotificationListener : NotificationListenerService() {
             handle = replyHandle(n),
             catchUp = catchUp,
         )
+    }
+
+    /** Android 15 and newer replaces the text of notifications that seem to contain a code. */
+    private fun isHiddenByAndroid(text: String): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && text.isNotEmpty() &&
+            (text == hiddenText || text == "Sensitive notification content hidden")
+
+    /** Android's own wording in the phone's language. */
+    private val hiddenText: String? by lazy {
+        runCatching {
+            val system = Resources.getSystem()
+            system.getString(system.getIdentifier("redacted_notification_message", "string", "android"))
+        }.getOrNull()
     }
 
     /** Every message in a MessagingStyle notification, so several quick texts are all seen. */

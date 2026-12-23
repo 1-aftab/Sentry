@@ -49,7 +49,7 @@ fun GeneralScreen() {
             NavRow(
                 icon = Icons.Outlined.DarkMode,
                 title = "Theme",
-                subtitle = "Ink dark with lime accent — Sentry's identity",
+                subtitle = "Ink dark with purple accent — Sentry's identity",
                 trailing = { StatusPill("Locked", Ink.text2) },
             )
         }

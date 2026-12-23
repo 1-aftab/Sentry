@@ -75,6 +75,8 @@ object DailyReport {
                 ),
             )
             .setAutoCancel(true)
+            // Its own group: a tap on a mixed group would open the app instead of the report.
+            .setGroup(CHANNEL_ID)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .also { createChannel(context) }
             .build()
