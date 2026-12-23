@@ -51,12 +51,10 @@ object SentryAutoReplyManager {
 
     private const val TAG = "SentryAutoReply"
 
-    /** Wait this long after the last text, in case another one is coming. */
-    private const val SETTLE_MS = 2_000L
     /** Never wait longer than this after the first text. */
     private const val MAX_WAIT_MS = 5_000L
-    /** Gemini starts this long after the last text. Quick follow-ups then cost no extra request. */
-    private const val DRAFT_DELAY_MS = 800L
+    /** A model that takes longer than this is dropped for the next one. */
+    private const val SLOW_MODEL_MS = 5_000L
     /** Older unread texts are only used as context, not answered. */
     private const val BATCH_WINDOW_MS = 120_000L
     private const val MAX_AGE_MS = 24 * 3_600_000L
@@ -156,11 +154,15 @@ object SentryAutoReplyManager {
             if (SentryPreferences.autoReplyEnabled.value && packageName in apps && !ownReply &&
                 time >= maxOf(SentryPreferences.enabledAt.value, SentryPreferences.ignoreBefore.value)
             ) {
+                val app = SentryAutoReplyHelper.appName(packageName)
+                val key = ActivityLog.hash("hidden|$notificationKey|$time")
+                val sender = chat?.name ?: "Unknown sender"
+                val reason = "Android hid the text because it may contain a code"
+                LiveFeed.seen(app, time)
+                LiveFeed.put(LiveFeed.Item(key, sender, app, LiveFeed.Stage.SKIPPED, time, detail = reason))
                 ActivityLog.record(
-                    EventType.SKIPPED, SentryAutoReplyHelper.appName(packageName),
-                    key = ActivityLog.hash("hidden|$notificationKey|$time"),
-                    sender = chat?.name ?: "Unknown sender", chatKey = chat?.key.orEmpty(),
-                    reason = "Android hid the text because it may contain a code",
+                    EventType.SKIPPED, app, key = key,
+                    sender = sender, chatKey = chat?.key.orEmpty(), reason = reason,
                     total = TotalName.WA_SKIPPED.takeIf { SentryAutoReplyHelper.isWhatsApp(packageName) },
                 )
             }
@@ -204,6 +206,7 @@ object SentryAutoReplyManager {
             if (SentryAutoReplyHelper.isSystemNotice(sender, text)) return@mapNotNull null
             Incoming(ActivityLog.hash("$chatKey|$sender|${m.time}|$text"), sender, text, m.time, now)
         }.distinctBy { it.key }
+        incoming.maxOfOrNull { it.time }?.let { LiveFeed.seen(SentryAutoReplyHelper.appName(post.packageName), minOf(it, now)) }
 
         if (!SentryPreferences.autoReplyEnabled.value) {
             seenWhileOff += incoming.map { it.key }
@@ -348,11 +351,26 @@ object SentryAutoReplyManager {
         }
         keepAwake()
         val batch = chat.pending.toList()
-        chat.job = scope.launch { reply(chat, batch, minOf(now + SETTLE_MS, firstAt + MAX_WAIT_MS)) }
+        val finished = ReplyTiming.looksFinished(batch.map { it.text })
+        val sendAt = minOf(now + if (finished) ReplyTiming.FINISHED_MS else ReplyTiming.UNSURE_MS, firstAt + MAX_WAIT_MS)
+        val draftAt = minOf(now + if (finished) ReplyTiming.FINISHED_DRAFT_MS else ReplyTiming.UNSURE_DRAFT_MS, sendAt)
+        show(chat, batch, LiveFeed.Stage.RECEIVED)
+        chat.job = scope.launch { reply(chat, batch, draftAt, sendAt) }
     }
 
-    private suspend fun reply(chat: Chat, batch: List<Incoming>, sendAt: Long) {
-        fun left() = sendAt - System.currentTimeMillis()
+    /** Several texts answered together are one line in the live feed. */
+    private fun show(chat: Chat, batch: List<Incoming>, stage: LiveFeed.Stage, detail: String = "", tookMs: Long? = null) {
+        val people = batch.map { it.sender }.distinct().joinToString(", ")
+        LiveFeed.put(
+            LiveFeed.Item(
+                id = batch.first().key,
+                sender = if (chat.isGroup) "$people in ${chat.name}" else people,
+                app = chat.app, stage = stage, at = batch.first().arrivedAt, tookMs = tookMs, detail = detail,
+            ),
+        )
+    }
+
+    private suspend fun reply(chat: Chat, batch: List<Incoming>, draftAt: Long, sendAt: Long) {
         try {
             val sensitive = batch.filter { SentryAutoReplyHelper.isSensitiveOrRiskyMessage(it.text) }
             val flags = batch.mapNotNull { m -> MessageSafety.flagReason(m.text)?.let { m to it } }
@@ -361,11 +379,12 @@ object SentryAutoReplyManager {
                 flags.isNotEmpty() -> Draft(nextShieldReply(), EventType.SAFETY_REPLY, reason = flags.first().second)
                 chat.handle == null -> null
                 else -> {
-                    delay(minOf(DRAFT_DELAY_MS, left()))
+                    delay(draftAt - System.currentTimeMillis())
+                    show(chat, batch, LiveFeed.Stage.WRITING)
                     writeDraft(chat, batch)
                 }
             }
-            delay(left())
+            delay(sendAt - System.currentTimeMillis())
             lock.withLock {
                 currentCoroutineContext().ensureActive()
                 // From here the reply is final. A text that arrives now goes into the next one.
@@ -375,6 +394,7 @@ object SentryAutoReplyManager {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "reply failed", e)
+            show(chat, batch, LiveFeed.Stage.FAILED, "Something went wrong")
             lock.withLock { chat.pending.removeAll(batch.toSet()) }
         }
     }
@@ -422,15 +442,17 @@ object SentryAutoReplyManager {
         }
 
         if (draft == null || !sent) {
+            val failure = if (chat.handle == null) "The notification had no reply button" else "${chat.app} did not accept the reply"
             ActivityLog.record(
                 EventType.SEND_FAILED, chat.app, last.key, sender, chat.key,
-                if (chat.handle == null) "The notification had no reply button" else "${chat.app} did not accept the reply",
-                content = content, reply = draft?.text,
+                failure, content = content, reply = draft?.text,
             )
+            show(chat, batch, LiveFeed.Stage.FAILED, failure)
             return
         }
 
         val now = System.currentTimeMillis()
+        show(chat, batch, LiveFeed.Stage.SENT, LiveFeed.replyKind(draft.type), now - batch.first().arrivedAt)
         chat.repliedAt = now
         chat.lastReply = draft.text
         people.forEach { chat.repliedTo[it] = now }
@@ -456,6 +478,7 @@ object SentryAutoReplyManager {
     /** OTP, payment and emergency messages get no reply and are never used as AI context. */
     private suspend fun block(chat: Chat, m: Incoming) {
         remember(chat, m, keepText = false)
+        show(chat, listOf(m), LiveFeed.Stage.SKIPPED, SENSITIVE_REASON)
         ActivityLog.record(
             EventType.FLAGGED, chat.app, m.key, m.sender, chat.key, SENSITIVE_REASON, content = m.text,
         )
@@ -472,6 +495,7 @@ object SentryAutoReplyManager {
             val sensitive = SentryAutoReplyHelper.isSensitiveOrRiskyMessage(m.text)
             remember(chat, m, keepText = !sensitive)
         }
+        show(chat, listOf(m), LiveFeed.Stage.SKIPPED, reason)
         ActivityLog.record(
             EventType.SKIPPED, chat.app, m.key, m.sender, chat.key, reason,
             content = m.text.takeIf { keepText },
@@ -508,8 +532,8 @@ object SentryAutoReplyManager {
     // ---------------------------------------------------------------- writing
 
     private suspend fun writeDraft(chat: Chat, batch: List<Incoming>): Draft {
-        if (!SentryPreferences.aiDraft.value) return fallback(chat, batch, "AI replies are off")
-        if (SentryPreferences.liveApiKey.value.isBlank()) return fallback(chat, batch, "No Gemini API key")
+        if (!SentryPreferences.aiDraft.value) return fallback(chat, "AI replies are off")
+        if (SentryPreferences.liveApiKey.value.isBlank()) return fallback(chat, "No Gemini API key")
 
         val history = ActivityLog.dao
             .recentMessages(chat.key, System.currentTimeMillis() - HISTORY_MS, HISTORY_LINES)
@@ -522,11 +546,11 @@ object SentryAutoReplyManager {
         val prompt = ReplyPrompt.build(chat.app, chat.name, chat.isGroup, history, incoming)
         val result = GeminiApi.generate(
             platform = chat.app, sender = batch.last().sender,
-            budgetMs = 15_000, attemptTimeoutMs = 10_000, disableThinking = true,
+            budgetMs = 15_000, attemptTimeoutMs = 10_000, switchAfterMs = SLOW_MODEL_MS, disableThinking = true,
         ) { ReplyPrompt.payload(prompt, it) }
 
         val text = result.text?.removeSurrounding("\"")?.trim()?.take(600)
-        if (text.isNullOrEmpty()) return fallback(chat, batch, "Gemini: ${result.error}")
+        if (text.isNullOrEmpty()) return fallback(chat, "Gemini: ${result.error}")
         setAiStatus("OK via ${result.model}")
         return Draft(text, EventType.AI_REPLY, result.model)
     }
@@ -536,19 +560,14 @@ object SentryAutoReplyManager {
     }
 
     /** The owner's fallback replies take turns, so nobody gets the same line twice in a row. */
-    private fun fallback(chat: Chat, batch: List<Incoming>, reason: String): Draft {
+    private fun fallback(chat: Chat, reason: String): Draft {
         setAiStatus("Fallback used — $reason")
         val own = listOf(
             SentryPreferences.autoReplyTemplate, SentryPreferences.fallback2,
             SentryPreferences.fallback3, SentryPreferences.fallback4,
         ).map { SentryAutoReplyHelper.sanitizeText(it.value) }.filter { it.isNotEmpty() }
             .ifEmpty { listOf(SentryAutoReplyHelper.DEFAULT_FALLBACK_TEMPLATE) }
-        val text = if (own == listOf(SentryAutoReplyHelper.DEFAULT_FALLBACK_TEMPLATE)) {
-            SentryAutoReplyHelper.generateContextualFallbackDraft(batch.last().text, own.first())
-        } else {
-            own[chat.fallbackTurn++ % own.size]
-        }
-        return Draft(text, EventType.FALLBACK_REPLY, reason = reason)
+        return Draft(own[chat.fallbackTurn++ % own.size], EventType.FALLBACK_REPLY, reason = reason)
     }
 
     private val SHIELD_REPLIES = listOf(

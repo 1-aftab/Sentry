@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -50,7 +51,8 @@ fun ApprovalButton(label: String, danger: Boolean = false, onClick: () -> Unit) 
         softWrap = false,
         maxLines = 1,
         modifier = Modifier
-            .background(if (danger) Ink.danger else Ink.text, RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (danger) Ink.danger else Ink.text)
             .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 9.dp),
     )
@@ -72,7 +74,8 @@ fun SegmentedRow(options: List<Pair<String, String>>, selected: String, onSelect
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .background(if (isSel) Ink.accent else Ink.fill, RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (isSel) Ink.accent else Ink.fill)
                     .border(
                         BorderStroke(1.dp, if (isSel) Ink.accent else Ink.cardBorder),
                         RoundedCornerShape(8.dp),
@@ -103,7 +106,8 @@ fun FlowCheckRow(
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         modifier = Modifier
                             .weight(1f)
-                            .background(if (on) Ink.accent else Ink.fill, RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (on) Ink.accent else Ink.fill)
                             .border(
                                 BorderStroke(1.dp, if (on) Ink.accent else Ink.cardBorder),
                                 RoundedCornerShape(8.dp),
@@ -130,7 +134,8 @@ fun HourPicker(label: String, hour: Int, onChange: (Int) -> Unit) {
             Text(
                 "−", color = Ink.text, fontSize = 16.sp,
                 modifier = Modifier
-                    .background(Ink.fill, RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Ink.fill)
                     .border(BorderStroke(1.dp, Ink.cardBorder), RoundedCornerShape(6.dp))
                     .clickable { onChange((hour + 23) % 24) }
                     .padding(horizontal = 12.dp, vertical = 4.dp),
@@ -138,7 +143,8 @@ fun HourPicker(label: String, hour: Int, onChange: (Int) -> Unit) {
             Text(
                 "+", color = Ink.text, fontSize = 16.sp,
                 modifier = Modifier
-                    .background(Ink.fill, RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Ink.fill)
                     .border(BorderStroke(1.dp, Ink.cardBorder), RoundedCornerShape(6.dp))
                     .clickable { onChange((hour + 1) % 24) }
                     .padding(horizontal = 12.dp, vertical = 4.dp),

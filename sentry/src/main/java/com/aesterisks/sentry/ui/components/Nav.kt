@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,10 +51,11 @@ fun SubScreenScaffold(
     title: String,
     onBack: () -> Unit,
     scrollable: Boolean = true,
+    action: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     BackHandler(onBack = onBack)
-    Column(Modifier.fillMaxSize().background(Ink.bg)) {
+    Column(Modifier.fillMaxSize().background(Ink.bg).imePadding()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -72,8 +74,9 @@ fun SubScreenScaffold(
                 color = Ink.text,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(end = 16.dp),
+                modifier = Modifier.weight(1f).padding(end = 16.dp),
             )
+            action()
         }
         val body: @Composable ColumnScope.() -> Unit = {
             content()
@@ -264,13 +267,14 @@ fun JSearchField(value: String, placeholder: String = "Search settings", onChang
             )
         },
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = Ink.accent,
-            unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+            focusedBorderColor = Color.Transparent,
+            unfocusedBorderColor = Color.Transparent,
             focusedTextColor = Ink.text,
             unfocusedTextColor = Ink.text,
             cursorColor = Ink.accent,
             focusedContainerColor = Ink.fill,
             unfocusedContainerColor = Ink.fill,
         ),
+        shape = RoundedCornerShape(12.dp),
     )
 }

@@ -15,15 +15,18 @@ import org.json.JSONObject
 object SentryPreferences {
     private var sp: SharedPreferences? = null
 
+    /** The API key has its own file, which is left out of Android's cloud backup. */
+    private var secrets: SharedPreferences? = null
+
     /** One persisted value with a live flow. */
-    class Pref<T : Any>(val key: String, val default: T) {
+    class Pref<T : Any>(val key: String, val default: T, internal val secret: Boolean = false) {
         private val flow = MutableStateFlow(default)
         val state: StateFlow<T> get() = flow
         val value: T get() = flow.value
 
         fun set(v: T) {
             flow.value = v
-            val e = sp?.edit() ?: return
+            val e = (if (secret) secrets else sp)?.edit() ?: return
             when (v) {
                 is Boolean -> e.putBoolean(key, v)
                 is Int -> e.putInt(key, v)
@@ -64,13 +67,17 @@ object SentryPreferences {
     }
 
     private val all = mutableListOf<Pref<*>>()
-    private fun <T : Any> pref(key: String, default: T): Pref<T> = Pref(key, default).also { all += it }
+    private fun <T : Any> pref(key: String, default: T, secret: Boolean = false): Pref<T> =
+        Pref(key, default, secret).also { all += it }
 
     fun init(context: Context) {
         if (sp != null) return
         val p = context.getSharedPreferences("sentry_prefs", Context.MODE_PRIVATE)
+        val s = context.getSharedPreferences("sentry_secret", Context.MODE_PRIVATE)
+        moveKey(from = p, to = s)
         sp = p
-        all.forEach { it.load(p) }
+        secrets = s
+        all.forEach { it.load(if (it.secret) s else p) }
         // Settings from older versions. The old approval queue held message text in plain form.
         val stale = OLD_KEYS.filter(p::contains)
         if (stale.isNotEmpty()) p.edit().apply { stale.forEach(::remove) }.apply()
@@ -79,11 +86,19 @@ object SentryPreferences {
         if (reportSince.value == 0L) reportSince.set(now)
     }
 
+    /** Up to 1.6.1 the key was stored with the other settings. It is only removed there once it is saved here. */
+    private fun moveKey(from: SharedPreferences, to: SharedPreferences) {
+        val old = from.getString("live_api_key", null) ?: return
+        if (to.contains("live_api_key") || to.edit().putString("live_api_key", old).commit()) {
+            from.edit().remove("live_api_key").commit()
+        }
+    }
+
     private val OLD_KEYS = listOf(
         "reply_mode", "direct_saved_contacts", "only_allowed_contacts", "allowed_contacts",
         "approval_scope", "otp_guard", "quota_date_key", "quota_ai_ok", "quota_ai_fail",
         "quota_fallback", "stat_approved", "stat_rejected", "pending_queue_json",
-        "acted_message_ids", "reject_fallback_idx", "pause_mins",
+        "acted_message_ids", "reject_fallback_idx", "pause_mins", "chat_system",
     )
 
     // ---- master
@@ -102,7 +117,12 @@ object SentryPreferences {
 
     // ---- AI drafting
     val aiDraft = pref("ai_draft", true)
-    val liveApiKey = pref("live_api_key", "")
+    val liveApiKey = pref("live_api_key", "", secret = true)
+    /** Empty = the built-in model. See GeminiModels. */
+    val modelMain = pref("model_main", "")
+    val modelFast = pref("model_fast", "")
+    val modelBackup = pref("model_backup", "")
+    val modelVoice = pref("model_voice", "")
     val aiPersona = pref("ai_persona", "")
     /** casual | balanced | formal — injected into the reply prompt. */
     val tone = pref("tone", "casual")
@@ -133,8 +153,17 @@ object SentryPreferences {
     val ignoreBefore = pref("ignore_before", 0L)
 
     // ---- chat (text chatbot screen)
+    /** The single conversation of versions before 1.3. Imported once by ChatStore, then emptied. */
     val chatHistory = pref("chat_history", "")
-    val chatSystem = pref("chat_system", "")
+    /** Off: new conversations are forgotten when Sentry closes. */
+    val saveChats = pref("save_chats", true)
+
+    // ---- problems and live feed
+    val problemAlerts = pref("problem_alerts", true)
+    /** Problems already announced, as JSON. See ProblemAlerts. */
+    val openAlerts = pref("open_alerts", "{}")
+    /** When the last message was seen in each app, as JSON {app name: time}. */
+    val lastSeen = pref("last_seen", "{}")
 
     // ---- voice call
     val voiceVoiceName = pref("voice_voice", "Puck")
@@ -183,14 +212,17 @@ object SentryPreferences {
 
     /** State of this phone rather than a setting, so it stays out of backup files. */
     private val deviceOnly: Set<Pref<*>> by lazy {
-        setOf(enabledAt, reportSince, ignoreBefore, statSent, statHeld, statIgnored, statBlocked)
+        setOf(
+            enabledAt, reportSince, ignoreBefore, statSent, statHeld, statIgnored, statBlocked,
+            chatHistory, openAlerts, lastSeen,
+        )
     }
 
-    /** Serialize every setting into a shareable JSON backup. */
-    fun backupJson(): String {
+    /** Every setting as a shareable JSON backup. The API key is only in it when asked for. */
+    fun backupJson(includeKey: Boolean): String {
         val arr = JSONArray()
         all.forEach { p ->
-            if (p in deviceOnly) return@forEach
+            if (p in deviceOnly || (p.secret && !includeKey)) return@forEach
             val o = JSONObject().put("k", p.key)
             when (val v = p.value) {
                 is Boolean -> o.put("t", "b").put("v", v)

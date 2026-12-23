@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +35,7 @@ import com.aesterisks.sentry.ui.components.JCard
 import com.aesterisks.sentry.ui.components.JDivider
 import com.aesterisks.sentry.ui.components.JField
 import com.aesterisks.sentry.ui.components.JHint
+import com.aesterisks.sentry.ui.components.JSwitch
 import com.aesterisks.sentry.ui.components.PlainRow
 import com.aesterisks.sentry.ui.components.RowCard
 import com.aesterisks.sentry.ui.components.SectionLabel
@@ -115,6 +117,7 @@ private fun BackupCard() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<String?>(null) }
+    var includeKey by rememberSaveable { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -124,7 +127,7 @@ private fun BackupCard() {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
                     context.contentResolver.openOutputStream(uri)?.use {
-                        it.write(SentryPreferences.backupJson().toByteArray())
+                        it.write(SentryPreferences.backupJson(includeKey).toByteArray())
                     } ?: error("no stream")
                 }.isSuccess
             }
@@ -154,6 +157,11 @@ private fun BackupCard() {
     }
 
     JCard(title = "EXPORT / IMPORT") {
+        JSwitch(
+            title = "Include the API key",
+            subtitle = "Anyone who gets the file could then use your key",
+            checked = includeKey,
+        ) { includeKey = it }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ApprovalButton("Export") { exportLauncher.launch("sentry-backup.json") }
             ApprovalButton("Import") {
@@ -161,6 +169,6 @@ private fun BackupCard() {
             }
         }
         status?.let { JHint(it) }
-        JHint("One JSON file with every setting, including your API key. Chats and activity records are not in it.")
+        JHint("One file with every setting. Chats and activity records are never in it.")
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,12 +26,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.BorderStroke
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.aesterisks.sentry.data.automation.LiveFeed
 import com.aesterisks.sentry.data.automation.SentryAutoReplyHelper
 import com.aesterisks.sentry.data.automation.SentryAutoReplyManager
 import com.aesterisks.sentry.data.prefs.SentryPreferences
@@ -38,14 +42,12 @@ import com.aesterisks.sentry.theme.Ink
 import com.aesterisks.sentry.ui.components.JDivider
 import com.aesterisks.sentry.ui.components.JHint
 import com.aesterisks.sentry.ui.components.PlainRow
+import com.aesterisks.sentry.ui.components.SectionLabel
 import com.aesterisks.sentry.ui.nav.SentryNav
 import com.aesterisks.sentry.ui.nav.SubScreen
+import kotlinx.coroutines.delay
 
-/**
- * Replies tab: large On/Off status, Pause/Resume, plain setting rows, and a
- * setup warning card that only appears when the listener or battery
- * optimisation is actually missing.
- */
+/** Replies tab: On/Off status, Pause/Resume, setup problems, setting rows and the live feed. */
 @Composable
 fun AutoReplyScreen() {
     val context = LocalContext.current
@@ -56,11 +58,25 @@ fun AutoReplyScreen() {
     val excludedRaw by SentryPreferences.excludedContacts.state.collectAsState()
     val aiDraft by SentryPreferences.aiDraft.state.collectAsState()
     val scheduleEnabled by SentryPreferences.scheduleEnabled.state.collectAsState()
-    val lastAi by SentryAutoReplyManager.lastAiStatus.collectAsState()
 
     val pm = remember(context) { context.getSystemService(Context.POWER_SERVICE) as PowerManager }
     var batteryOk by remember { mutableStateOf(pm.isIgnoringBatteryOptimizations(context.packageName)) }
-    val listenerEnabled = SentryAutoReplyManager.isNotificationListenerEnabled(context)
+    var listenerEnabled by remember { mutableStateOf(SentryAutoReplyManager.isNotificationListenerEnabled(context)) }
+    // Both can change while the user is in Android's settings.
+    LifecycleResumeEffect(context) {
+        batteryOk = pm.isIgnoringBatteryOptimizations(context.packageName)
+        listenerEnabled = SentryAutoReplyManager.isNotificationListenerEnabled(context)
+        onPauseOrDispose { }
+    }
+    // Connecting right after the app starts takes a moment, which is not a problem to show.
+    var slowToConnect by remember { mutableStateOf(false) }
+    LaunchedEffect(listenerConnected) {
+        slowToConnect = false
+        if (!listenerConnected) {
+            delay(8_000)
+            slowToConnect = true
+        }
+    }
 
     val appNames = remember(appsRaw) {
         appsRaw.split(',').mapNotNull { pkg ->
@@ -105,6 +121,22 @@ fun AutoReplyScreen() {
 
         Spacer(Modifier.height(22.dp))
 
+        // only when something is actually wrong
+        when {
+            !listenerEnabled -> SetupCard(
+                "Finish setup to start replying",
+                "Sentry needs notification access to see your messages.", Ink.danger,
+            )
+            enabled && slowToConnect -> SetupCard(
+                "Not connected to your notifications",
+                "Sentry keeps trying. If this stays, turn its notification access off and on again.", Ink.warning,
+            )
+            !batteryOk -> SetupCard(
+                "Allow unrestricted battery",
+                "Sentry replies without it, but your phone may stop it when the screen is off.", Ink.warning,
+            )
+        }
+
         // large status
         Text(
             if (enabled) "On" else "Off",
@@ -128,7 +160,8 @@ fun AutoReplyScreen() {
             fontSize = 14.5.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier
-                .background(Ink.fill, RoundedCornerShape(999.dp))
+                .clip(RoundedCornerShape(999.dp))
+                .background(Ink.fill)
                 .clickable { SentryPreferences.setAutoReply(!enabled) }
                 .padding(horizontal = 26.dp, vertical = 12.dp),
         )
@@ -169,48 +202,43 @@ fun AutoReplyScreen() {
         )
         JDivider()
 
-        // setup warning — only when something is actually wrong
-        if (!listenerEnabled || !batteryOk) {
-            Spacer(Modifier.height(18.dp))
-            val broken = buildList {
-                if (!listenerEnabled) add("notification access")
-                if (!batteryOk) add("unrestricted battery")
-            }.joinToString(" and ")
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF1B1114), RoundedCornerShape(14.dp))
-                    .border(BorderStroke(1.dp, Ink.danger.copy(alpha = 0.45f)), RoundedCornerShape(14.dp))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    "Finish setup to start replying",
-                    color = Ink.text,
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    "Sentry needs $broken before it can reply. Fix setup opens the right page.",
-                    color = Color(0xFFE8A0A8),
-                    fontSize = 13.5.sp,
-                )
-                Row {
-                    ApprovalButton("Fix setup") { SentryNav.open(SubScreen.SystemAuth) }
-                }
-            }
-        }
-
-        lastAi?.let {
-            Spacer(Modifier.height(14.dp))
-            JHint("Last AI attempt: $it")
-        }
-
-        if (listenerEnabled && !listenerConnected) {
-            Spacer(Modifier.height(12.dp))
-            JHint("Waiting for the notification listener to connect…")
-        }
+        LivePreview()
 
         Spacer(Modifier.height(8.dp))
     }
+}
+
+@Composable
+private fun SetupCard(title: String, text: String, color: Color) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(color.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+            .border(BorderStroke(1.dp, color.copy(alpha = 0.4f)), RoundedCornerShape(14.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(title, color = Ink.text, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold)
+        JHint(text)
+        ApprovalButton("Open permissions") { SentryNav.open(SubScreen.SystemAuth) }
+    }
+    Spacer(Modifier.height(18.dp))
+}
+
+/** The latest messages and what Sentry did with them. */
+@Composable
+private fun LivePreview() {
+    val items by LiveFeed.items.collectAsState()
+    Spacer(Modifier.height(18.dp))
+    SectionLabel("LIVE")
+    if (items.isEmpty()) {
+        Spacer(Modifier.height(8.dp))
+        JHint("New messages show up here as they arrive, with what Sentry did and why.")
+        Spacer(Modifier.height(8.dp))
+    }
+    items.take(4).forEach {
+        LiveRow(it)
+        JDivider()
+    }
+    PlainRow("All recent messages") { SentryNav.open(SubScreen.LiveFeed) }
 }

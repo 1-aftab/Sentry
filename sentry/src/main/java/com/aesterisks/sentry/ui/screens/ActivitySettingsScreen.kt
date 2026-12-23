@@ -1,9 +1,6 @@
 package com.aesterisks.sentry.ui.screens
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -16,10 +13,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.aesterisks.sentry.data.activity.ActivityLog
 import com.aesterisks.sentry.data.activity.DailyReport
-import com.aesterisks.sentry.data.gemini.GeminiApi
+import com.aesterisks.sentry.data.gemini.GeminiModels
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.theme.Ink
 import com.aesterisks.sentry.ui.components.JCard
+import com.aesterisks.sentry.ui.components.JDialog
 import com.aesterisks.sentry.ui.components.JField
 import com.aesterisks.sentry.ui.components.JHint
 import com.aesterisks.sentry.ui.components.JSwitch
@@ -92,7 +90,7 @@ private fun LimitFields() {
             "Optional. Your limits are listed in Google AI Studio. Sentry also learns a limit by itself " +
                 "when Google reports it. Leave a field empty if you don't know it.",
         )
-        GeminiApi.MODELS.forEach { model ->
+        GeminiModels.list().forEach { model ->
             val limit = limits.firstOrNull { it.model == model }
             // A new value from Google replaces the text, but the user's own typing never does.
             key(apiKey, model, limit?.dailyLimit.takeIf { limit?.fromGoogle == true }) {
@@ -120,15 +118,8 @@ private fun minuteLabel(minutes: Int): String = clockTime(
 @Composable
 private fun TimeDialog(minutes: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
     val state = rememberTimePickerState(minutes / 60, minutes % 60, is24Hour = false)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Ink.card,
-        text = { TimePicker(state) },
-        confirmButton = {
-            TextButton(onClick = { onPick(state.hour * 60 + state.minute); onDismiss() }) {
-                Text("Save", color = Ink.accent)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = Ink.text2) } },
-    )
+    JDialog(
+        "Report time", onDismiss, confirm = "Save",
+        onConfirm = { onPick(state.hour * 60 + state.minute); onDismiss() },
+    ) { TimePicker(state) }
 }

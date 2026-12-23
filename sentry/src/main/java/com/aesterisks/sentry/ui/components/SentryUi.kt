@@ -11,7 +11,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -125,6 +129,37 @@ fun JField(
             textStyle = MaterialTheme.typography.bodyMedium,
         )
     }
+}
+
+/** The one pop-up style of the app. Without [confirm] it only has a Close button. */
+@Composable
+fun JDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    confirm: String? = null,
+    danger: Boolean = false,
+    onConfirm: () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Ink.card,
+        shape = RoundedCornerShape(20.dp),
+        title = {
+            Text(title, color = Ink.text, fontSize = 17.sp, maxLines = 2, style = MaterialTheme.typography.titleMedium)
+        },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp), content = content)
+        },
+        confirmButton = {
+            if (confirm != null) {
+                TextButton(onClick = onConfirm) { Text(confirm, color = if (danger) Ink.danger else Ink.accent) }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(if (confirm == null) "Close" else "Cancel", color = Ink.text2) }
+        },
+    )
 }
 
 /** Small dim hint line. */

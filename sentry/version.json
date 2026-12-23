@@ -1,13 +1,21 @@
 {
-  "version_code": 9,
-  "version_name": "1.6.1",
+  "version_code": 10,
+  "version_name": "1.7.0",
   "min_supported_version_code": 1,
-  "release_notes": "Fixes Instagram chats that got no reply, and removes the automatic pause. Sentry now stops only when you pause it.",
+  "release_notes": "The stable release. Sentry reconnects by itself, tells you when something is wrong, and keeps working when Google changes its models. Chat is fixed, and you can watch replies live.",
   "changelog": [
-    "Fixed Instagram: private chats that Instagram titles with your own username were treated as groups and ignored",
-    "Removed the automatic pause. Opening a chat or replying yourself no longer stops Sentry. Use Pause on the Replies tab, the widget, the Quick Settings tile or the notification",
-    "Ignored group messages are now listed in Stats with the reason",
-    "Instagram likes, follows and story alerts are no longer treated as messages"
+    "Change the Gemini models in Settings, with a test button, so Sentry keeps working when Google retires one",
+    "Keeps reconnecting when Android cuts it off from your notifications",
+    "Problem alerts when Sentry can't see messages, the API key or models stop working, or the daily quota runs out",
+    "Live feed on the Replies tab: each message as received, writing, sent or skipped, with the reason",
+    "Faster replies: about 1 second of waiting instead of 2 when a message looks finished, and a slow model is replaced sooner",
+    "Chat shows answers as they are written, shows errors with a Try again button, and no longer loses messages or answers",
+    "Chat history has delete, Clear all and a Save chats switch, and Back returns to Chat",
+    "Summarise today's replies uses your real records",
+    "Removed the built-in greeting replies. Only your own fallback texts are sent",
+    "The API key is left out of exported settings unless you ask for it, and chats and the key are left out of Android's backup",
+    "Voice calls end with a clear message when the key or model is rejected",
+    "Smoother screens, clearer buttons, and Back returns to the previous screen"
   ],
   "is_critical": false
 }

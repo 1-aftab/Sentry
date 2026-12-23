@@ -8,6 +8,7 @@ import android.media.MediaRecorder
 import android.util.Log
 import com.aesterisks.sentry.data.activity.ActivityLog
 import com.aesterisks.sentry.data.activity.EventType
+import com.aesterisks.sentry.data.gemini.GeminiModels
 import com.aesterisks.sentry.data.live.GeminiLiveWebSocket
 import com.aesterisks.sentry.data.prompt.ThoughtLeakFilter
 import com.aesterisks.sentry.data.prefs.SentryPreferences
@@ -65,7 +66,7 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
         if (_phase.value != Phase.IDLE) return
         val apiKey = SentryPreferences.liveApiKey.value.trim()
         if (apiKey.isBlank()) {
-            _lastError.value = "Add your Gemini API key in Stats first."
+            _lastError.value = "Add your Gemini API key first, in Settings, AI and personality."
             return
         }
         _lastError.value = null
@@ -84,7 +85,7 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
 
         ws = GeminiLiveWebSocket(
             apiKey = apiKey,
-            model = "models/gemini-3.8-live",
+            model = "models/${GeminiModels.voice.current}",
             voiceName = SentryPreferences.voiceVoiceName.value.ifBlank { "Puck" },
             systemPrompt = prompt,
             listener = this,
@@ -102,6 +103,7 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
         ws = null
         _phase.value = Phase.IDLE
         _status.value = "Idle"
+        _lastError.value = null
     }
 
     fun toggleMute(): Boolean {
@@ -232,6 +234,8 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
     // ---------------- GeminiLiveWebSocket.Listener ----------------
 
     override fun onConnectionStateChanged(status: String) {
+        // The socket reports its state once more after a fatal error has already ended the call.
+        if (_phase.value == Phase.IDLE) return
         _status.value = status
         when {
             status == "LIVE" -> {
@@ -246,9 +250,6 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
             status == "OFFLINE" && _phase.value != Phase.IDLE -> {
                 // the socket keeps retrying on its own; reflect it in the UI
                 _phase.value = Phase.CONNECTING
-            }
-            status.startsWith("ERROR") -> {
-                _lastError.value = status
             }
         }
     }
@@ -282,10 +283,8 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
 
     override fun onError(message: String, isFatal: Boolean, errorCode: String?) {
         Log.e(TAG, "ws error fatal=$isFatal code=$errorCode msg=$message")
+        if (isFatal) stopCall()
         _lastError.value = message
-        if (isFatal) {
-            stopCall()
-        }
     }
 
     override fun onToolCall(callId: String, name: String, args: org.json.JSONObject) {

@@ -89,8 +89,8 @@ class SentryForegroundService : Service() {
 
         return builder
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Sentry Auto-Reply is ON")
-            .setContentText("Background protection active — replies send automatically")
+            .setContentTitle("Sentry is on")
+            .setContentText("Replies are sent automatically")
             .setContentIntent(openPi)
             .setOngoing(true)
             .setShowWhen(false)

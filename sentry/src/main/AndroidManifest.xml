@@ -58,6 +58,12 @@
             </intent-filter>
         </receiver>
     
+        <!-- Unused on purpose. Switching it makes Android check its notification listeners again. -->
+        <receiver
+            android:name=".data.service.NudgeReceiver"
+            android:enabled="false"
+            android:exported="false" />
+
         <!-- Background protection while auto-reply is on -->
         <service
             android:name=".data.service.SentryForegroundService"

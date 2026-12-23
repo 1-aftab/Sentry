@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,10 +15,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +31,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,9 +43,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aesterisks.sentry.data.activity.DailyReport
 import com.aesterisks.sentry.data.prefs.SentryPreferences
+import com.aesterisks.sentry.data.service.ProblemAlerts
 import com.aesterisks.sentry.theme.Ink
 import com.aesterisks.sentry.theme.SentryTheme
 import com.aesterisks.sentry.ui.components.JDivider
+import com.aesterisks.sentry.ui.nav.REPLY_SCREENS
 import com.aesterisks.sentry.ui.nav.SentryNav
 import com.aesterisks.sentry.ui.nav.SubScreen
 import com.aesterisks.sentry.ui.screens.AboutScreen
@@ -52,11 +59,12 @@ import com.aesterisks.sentry.ui.screens.AiReplyBehaviourScreen
 import com.aesterisks.sentry.ui.screens.AppsGroupsScreen
 import com.aesterisks.sentry.ui.screens.ApprovalSafetyScreen
 import com.aesterisks.sentry.ui.screens.AutoReplyScreen
-import com.aesterisks.sentry.ui.screens.AutoReplySettingsScreen
+import com.aesterisks.sentry.ui.screens.ChatHistoryScreen
 import com.aesterisks.sentry.ui.screens.ChatScreen
 import com.aesterisks.sentry.ui.screens.DataBackupScreen
 import com.aesterisks.sentry.ui.screens.DashboardScreen
 import com.aesterisks.sentry.ui.screens.GeneralScreen
+import com.aesterisks.sentry.ui.screens.LiveFeedScreen
 import com.aesterisks.sentry.ui.screens.SchedulesCooldownScreen
 import com.aesterisks.sentry.ui.screens.SettingsHubScreen
 import com.aesterisks.sentry.ui.screens.SystemAuthScreen
@@ -67,7 +75,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SentryPreferences.init(applicationContext)
-        if (savedInstanceState == null) openReport(intent)
+        if (savedInstanceState == null) openFrom(intent)
         // The app is always dark, so the clock and icons must be light even in the phone's light theme.
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         setContent {
@@ -79,12 +87,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        openReport(intent)
+        openFrom(intent)
     }
 
-    private fun openReport(intent: Intent) {
-        val day = intent.getStringExtra(DailyReport.EXTRA_DAY) ?: return
-        SentryNav.open(SubScreen.ActivityDay(day, report = true))
+    /** Opens the screen a notification is about. */
+    private fun openFrom(intent: Intent) {
+        intent.getStringExtra(DailyReport.EXTRA_DAY)?.let {
+            SentryNav.openFresh(SubScreen.ActivityDay(it, report = true))
+        }
+        when (intent.getStringExtra(ProblemAlerts.EXTRA_SCREEN)) {
+            ProblemAlerts.SCREEN_PERMISSIONS -> SentryNav.openFresh(SubScreen.SystemAuth)
+            ProblemAlerts.SCREEN_AI -> SentryNav.openFresh(SubScreen.AiPersonality)
+        }
     }
 }
 
@@ -95,22 +109,13 @@ private enum class Tab(val label: String) {
     STATS("Stats"),
 }
 
-/** Sub-screens that render beside the Replies list on wide (tablet) layouts. */
-private val replyFamily = setOf(
-    SubScreen.WhoGetsReplies,
-    SubScreen.AppsGroups,
-    SubScreen.AiReplyBehaviour,
-    SubScreen.SchedulesCooldown,
-    SubScreen.ApprovalSafety,
-)
-
 @Composable
 private fun SentryRoot() {
     var tab by rememberSaveable { mutableStateOf(Tab.CHAT.name) }
     val current = Tab.valueOf(tab)
     val sub by SentryNav.current.collectAsState()
     val wide = LocalConfiguration.current.screenWidthDp >= 840
-    val twoPane = wide && sub in replyFamily
+    val twoPane = wide && sub in REPLY_SCREENS
 
     fun select(t: Tab) {
         // A tab tap always returns to that tab — close any open sub-screen.
@@ -125,7 +130,9 @@ private fun SentryRoot() {
         Row(
             Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .padding(padding)
+                // So the keyboard only pushes the screen up by what the bars don't already take.
+                .consumeWindowInsets(padding),
         ) {
             if (wide) {
                 NavRail(current, ::select)
@@ -136,6 +143,8 @@ private fun SentryRoot() {
                     .weight(1f)
                     .fillMaxHeight(),
             ) {
+                // Each tab keeps what was typed and where it was scrolled.
+                val saved = rememberSaveableStateHolder()
                 when {
                     twoPane -> Row(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -147,14 +156,20 @@ private fun SentryRoot() {
                         }
                     }
 
-                    sub == SubScreen.None -> when (current) {
-                        Tab.CHAT -> ChatScreen()
-                        Tab.AUTOREPLY -> AutoReplyScreen()
-                        Tab.VOICE -> VoiceScreen()
-                        Tab.STATS -> DashboardScreen()
+                    else -> Crossfade(if (sub == SubScreen.None) current else sub, animationSpec = tween(160)) { shown ->
+                        if (shown is SubScreen) {
+                            SubScreenContent(shown)
+                        } else {
+                            saved.SaveableStateProvider(shown) {
+                                when (shown as Tab) {
+                                    Tab.CHAT -> ChatScreen()
+                                    Tab.AUTOREPLY -> AutoReplyScreen()
+                                    Tab.VOICE -> VoiceScreen()
+                                    Tab.STATS -> DashboardScreen()
+                                }
+                            }
+                        }
                     }
-
-                    else -> SubScreenContent(sub)
                 }
             }
         }
@@ -168,10 +183,11 @@ private fun SubScreenContent(sub: SubScreen) {
         SubScreen.SettingsHub -> SettingsHubScreen()
         SubScreen.General -> GeneralScreen()
         SubScreen.AiPersonality -> AiPersonalityScreen()
-        SubScreen.AutoReplySettings -> AutoReplySettingsScreen()
         SubScreen.SystemAuth -> SystemAuthScreen()
         SubScreen.DataBackup -> DataBackupScreen()
         SubScreen.About -> AboutScreen()
+        SubScreen.ChatHistory -> ChatHistoryScreen()
+        SubScreen.LiveFeed -> LiveFeedScreen()
         SubScreen.WhoGetsReplies -> WhoGetsRepliesScreen()
         SubScreen.AppsGroups -> AppsGroupsScreen()
         SubScreen.AiReplyBehaviour -> AiReplyBehaviourScreen()
@@ -189,7 +205,8 @@ private fun PhoneNavBar(current: Tab, onSelect: (Tab) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Ink.bg),
+            .background(Ink.bg)
+            .navigationBarsPadding(),
     ) {
         Tab.entries.forEach { t ->
             val selected = t == current

@@ -56,3 +56,5 @@ internal fun eventLabel(type: String): String = when (type) {
     EventType.VOICE_CALL -> "Voice call"
     else -> type
 }
+
+internal fun dateTime(ms: Long): String = SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(ms))

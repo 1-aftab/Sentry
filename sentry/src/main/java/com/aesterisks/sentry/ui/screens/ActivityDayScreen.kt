@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,6 +34,7 @@ import com.aesterisks.sentry.data.activity.Outcome
 import com.aesterisks.sentry.data.activity.QuotaClock
 import com.aesterisks.sentry.data.activity.SecretBox
 import com.aesterisks.sentry.theme.Ink
+import com.aesterisks.sentry.ui.components.JDialog
 import com.aesterisks.sentry.ui.components.JDivider
 import com.aesterisks.sentry.ui.components.JHint
 import com.aesterisks.sentry.ui.components.PlainRow
@@ -133,7 +132,7 @@ fun ActivityHistoryScreen() {
             if (days.isEmpty()) item { EmptyHint("No activity recorded.") }
             items(days, key = { it.first }) { (day, stats) ->
                 PlainRow(if (day == today) "Today" else dayTitle(day), dayValue(stats)) {
-                    SentryNav.open(SubScreen.ActivityDay(day, report = false, parent = SubScreen.ActivityHistory))
+                    SentryNav.open(SubScreen.ActivityDay(day, report = false))
                 }
                 JDivider()
             }
@@ -226,14 +225,5 @@ private fun eventColor(e: ActivityEvent): Color = when {
 
 @Composable
 internal fun DeleteDialog(title: String, text: String, onDismiss: () -> Unit, onDelete: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Ink.card,
-        title = { Text(title, color = Ink.text, fontSize = 17.sp) },
-        text = { JHint(text) },
-        confirmButton = {
-            TextButton(onClick = { onDelete(); onDismiss() }) { Text("Delete", color = Ink.danger) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = Ink.text2) } },
-    )
+    JDialog(title, onDismiss, confirm = "Delete", danger = true, onConfirm = { onDelete(); onDismiss() }) { JHint(text) }
 }
