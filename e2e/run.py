@@ -87,7 +87,7 @@ for r in range(3):
     check(f'both apps at once {r}',sorted(x[0] for x in to('Tara',n))==[IG,'com.whatsapp'],replies()[n:]); check(f'apps never mix {r}',all(not('whats' in p['prompt'] and 'insta ' in p['prompt']) for p in prompts()[q:]),prompts()[q:])
 n=len(replies()); cmd('Omar','insta open',pkg=IG); time.sleep(.6); cmd('Omar',op='open',pkg=IG); time.sleep(7); check('instagram removing its notification does not stop the reply',len(to('Omar',n))==1,replies()[n:])
 n=len(replies()); cmd('Omar','insta after open',pkg=IG); time.sleep(7); check('instagram keeps answering',len(to('Omar',n))==1,replies()[n:])
-n=len(replies()); cmd('Pia','plain title',pkg=IG,plain=True); time.sleep(7); check('instagram plain title',len(to('Pia',n))==1,replies()[n:])
+n=len(replies()); cmd('Pia','plain title',pkg=IG,plain=True); time.sleep(7); check('instagram plain title',len(to('Pia',n))==1,replies()[n:]); cmd('Pia','plain title two',pkg=IG,plain=True); time.sleep(7); check('instagram plain title again',len(to('Pia',n))==2,replies()[n:]); check('no chat with myself',db("select count(*) from events where sender like '%aftab.01%'")[0][0]==0)
 n=len(replies()); cmd('Squad','just talking',pkg=IG,sender='Amit',group=True); time.sleep(5); check('instagram group ignored',not to('Squad',n))
 n=len(replies()); time.sleep(8); check('no reply loops',len(replies())==n,replies()[n:])
 n=len(replies()); cmd('Class 12','just chatting',sender='Amit',group=True); time.sleep(5); check('undirected group ignored',not to('Class 12',n))

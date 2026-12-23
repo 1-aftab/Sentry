@@ -116,6 +116,8 @@ object SentryAutoReplyManager {
     private val lock = Mutex()
     private val chats = HashMap<String, Chat>()
     private val chatByNotification = HashMap<String, Chat>()
+    /** The owner's Instagram usernames, learned from Sentry's own replies. */
+    private val ownUsernames = HashSet<String>()
     /** Messages that arrived while auto-reply was off, so switching it on doesn't answer them. */
     private val seenWhileOff = LinkedHashSet<String>()
 
@@ -174,9 +176,16 @@ object SentryAutoReplyManager {
         if (post.packageName !in apps) return
 
         val now = System.currentTimeMillis()
-        val instagram = if (SentryAutoReplyHelper.isInstagram(post.packageName)) {
+        val isInstagram = SentryAutoReplyHelper.isInstagram(post.packageName)
+        val posted = if (isInstagram) markOwnInstagramMessages(post, now) else post.messages
+        if (isInstagram && posted.all { it.fromMe }) {
+            // Nothing to answer. The title may show only the owner's username, so keep the known chat.
+            chatByNotification[post.notificationKey]?.let { chat -> posted.lastOrNull()?.let { rememberOwnMessage(chat, it) } }
+            return
+        }
+        val instagram = if (isInstagram) {
             SentryAutoReplyHelper.readInstagramChat(
-                post.title, post.conversationTitle, post.isGroup, post.messages.filter { !it.fromMe }.map { it.sender },
+                post.title, post.conversationTitle, post.isGroup, posted.filter { !it.fromMe }.map { it.sender },
             )
         } else {
             null
@@ -186,10 +195,11 @@ object SentryAutoReplyManager {
         val chatName = (if (isGroup) groupName else titleSender).orEmpty()
         val nameKey = SentryAutoReplyHelper.normalizeSenderKey(chatName).ifBlank { chatName }
         if (nameKey.isBlank()) return
-        val chatKey = listOf(post.packageName, if (isGroup) "group" else "direct", nameKey, post.shortcutId.ifEmpty { instagram?.handle.orEmpty() })
-            .joinToString("|")
+        // Without a chat id, Instagram's notification key still tells apart two chats with the same name.
+        val chatId = post.shortcutId.ifEmpty { if (isInstagram) post.notificationKey else "" }
+        val chatKey = listOf(post.packageName, if (isGroup) "group" else "direct", nameKey, chatId).joinToString("|")
 
-        val (own, received) = post.messages.partition { it.fromMe || instagram?.isOwner(it.sender) == true }
+        val (own, received) = posted.partition { it.fromMe || instagram?.isOwner(it.sender) == true }
         val incoming = received.mapNotNull { m ->
             val text = SentryAutoReplyHelper.sanitizeText(m.text)
             val sender = if (isGroup) SentryAutoReplyHelper.cleanSenderDisplay(m.sender ?: titleSender) else chatName
@@ -250,8 +260,7 @@ object SentryAutoReplyManager {
             val id = "${m.sender}|${m.text}"
             val before = chat.seenTexts.put(id, now) ?: 0L
             val repeated = now - before in 1 until repeatWindow ||
-                // Sentry's own reply, shown by the app as if someone else wrote it.
-                (m.text == chat.lastReply && now - chat.repliedAt < 90_000L)
+                (!post.structured && m.text == chat.lastReply && now - chat.repliedAt < 90_000L)
             if (repeated) remember(chat, m)
             !repeated
         }.sortedBy { it.time }
@@ -280,6 +289,28 @@ object SentryAutoReplyManager {
 
         chat.pending += accepted
         startReply(chat)
+    }
+
+    /**
+     * Instagram can show the owner's replies under a username that Android doesn't mark as the owner.
+     * Sentry's own reply, coming back in the same private chat under another name, reveals it.
+     */
+    private fun markOwnInstagramMessages(post: Post, now: Long): List<RawMessage> {
+        val chat = chatByNotification[post.notificationKey]?.takeIf { !it.isGroup && now - it.repliedAt < 90_000L }
+        if (chat != null) {
+            post.messages.forEach { m ->
+                val sender = SentryAutoReplyHelper.cleanSenderDisplay(m.sender)
+                if (sender.isNotEmpty() && !sender.equals(chat.name, ignoreCase = true) &&
+                    SentryAutoReplyHelper.sanitizeText(m.text) == SentryAutoReplyHelper.sanitizeText(chat.lastReply)
+                ) {
+                    ownUsernames += sender.lowercase(Locale.ROOT)
+                }
+            }
+        }
+        return post.messages.map { m ->
+            val own = m.fromMe || SentryAutoReplyHelper.cleanSenderDisplay(m.sender).lowercase(Locale.ROOT) in ownUsernames
+            if (own == m.fromMe) m else m.copy(fromMe = true)
+        }
     }
 
     /** "directed" answers a group only on an @mention or while a recent thread continues. */

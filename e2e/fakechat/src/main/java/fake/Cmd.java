@@ -19,7 +19,7 @@ public class Cmd extends BroadcastReceiver {
     if(group) st.setConversationTitle(chat);
     if(Build.VERSION.SDK_INT>=28) st.setGroupConversation(group);
     for(M m:l) st.addMessage(m.t,m.at,m.s);
-    Intent ri=new Intent(c,Cmd.class).putExtra("chat",chat).putExtra("group",group).setAction("r"+id);
+    Intent ri=new Intent(c,Cmd.class).putExtra("chat",chat).putExtra("group",group).putExtra("plain",i.getBooleanExtra("plain",false)).setAction("r"+id);
     PendingIntent pi=PendingIntent.getBroadcast(c,id,ri,PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=31?PendingIntent.FLAG_MUTABLE:0));
     Notification.Action a=new Notification.Action.Builder(null,"Reply",pi).addRemoteInput(new RemoteInput.Builder("k").build()).build();
     nm.notify(id,new Notification.Builder(c,"m").setSmallIcon(android.R.drawable.ic_dialog_email).setStyle(st).addAction(a).build());
