@@ -138,8 +138,8 @@ fun NavRow(
 fun PlainRow(
     title: String,
     value: String? = null,
+    valueColor: Color = Ink.text2,
     onClick: (() -> Unit)? = null,
-    valueColor: androidx.compose.ui.graphics.Color = Ink.text2,
 ) {
     Row(
         modifier = Modifier

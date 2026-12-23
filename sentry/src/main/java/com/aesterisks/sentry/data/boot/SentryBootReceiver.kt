@@ -3,20 +3,28 @@ package com.aesterisks.sentry.data.boot
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.util.Log
+import com.aesterisks.sentry.data.activity.DailyReport
+import com.aesterisks.sentry.data.service.SentryForegroundService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
- * After a reboot the notification listener stops until the user re-enables it in
- * Settings. We can't re-bind it ourselves (Android requires the user's toggle), but
- * we surface a reminder notification so auto-reply comes back with one tap.
+ * Runs for the daily report alarm, and after a reboot, an app update or a clock or timezone
+ * change, all of which can cancel or move that alarm. Android reconnects the notification
+ * listener itself; the status service is started again here.
  */
 class SentryBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
-        Log.i(TAG, "Boot completed — listener must be re-enabled in system settings if it was dropped")
-    }
-
-    companion object {
-        private const val TAG = "SentryBoot"
+        val app = context.applicationContext
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                SentryForegroundService.sync(app)
+                DailyReport.run(app)
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }

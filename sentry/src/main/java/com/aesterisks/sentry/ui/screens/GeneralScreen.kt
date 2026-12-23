@@ -49,7 +49,7 @@ fun GeneralScreen() {
             NavRow(
                 icon = Icons.Outlined.DarkMode,
                 title = "Theme",
-                subtitle = "Ink dark with lime accent — Sentry's identity",
+                subtitle = "Ink dark with purple accent — Sentry's identity",
                 trailing = { StatusPill("Locked", Ink.text2) },
             )
         }
@@ -59,7 +59,7 @@ fun GeneralScreen() {
             NavRow(
                 icon = Icons.Outlined.Notifications,
                 title = "App notifications",
-                subtitle = "Approval alerts, confirm prompts, status",
+                subtitle = "Daily report and status",
                 trailing = {
                     StatusPill(
                         if (notifOn) "On" else "Off",

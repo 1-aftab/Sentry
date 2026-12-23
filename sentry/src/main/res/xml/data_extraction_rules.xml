@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Activity records hold private messages, so they never leave the phone. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="sentry_activity.db" />
+        <exclude domain="database" path="sentry_activity.db-wal" />
+        <exclude domain="database" path="sentry_activity.db-shm" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="sentry_activity.db" />
+        <exclude domain="database" path="sentry_activity.db-wal" />
+        <exclude domain="database" path="sentry_activity.db-shm" />
+    </device-transfer>
+</data-extraction-rules>

@@ -12,7 +12,7 @@ class SentryWidgetToggleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext
         SentryPreferences.init(app)
-        SentryPreferences.autoReplyEnabled.set(!SentryPreferences.autoReplyEnabled.value)
+        SentryPreferences.setAutoReply(!SentryPreferences.autoReplyEnabled.value)
         SentryWidgetProvider.updateAll(app)
 
         val mgr = AppWidgetManager.getInstance(app)

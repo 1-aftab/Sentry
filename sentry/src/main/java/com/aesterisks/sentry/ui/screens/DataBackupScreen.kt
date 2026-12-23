@@ -28,66 +28,38 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aesterisks.sentry.data.automation.SentryAutoReplyManager
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.theme.Ink
 import com.aesterisks.sentry.ui.components.JCard
+import com.aesterisks.sentry.ui.components.JDivider
 import com.aesterisks.sentry.ui.components.JField
 import com.aesterisks.sentry.ui.components.JHint
+import com.aesterisks.sentry.ui.components.PlainRow
+import com.aesterisks.sentry.ui.components.RowCard
 import com.aesterisks.sentry.ui.components.SectionLabel
 import com.aesterisks.sentry.ui.components.SubScreenScaffold
 import com.aesterisks.sentry.ui.nav.SentryNav
+import com.aesterisks.sentry.ui.nav.SubScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-/** Data & Backup: export/import, approval queue, reply logs, contact notes. */
+/** Data & Backup: export/import, contact notes, activity records. */
 @Composable
 fun DataBackupScreen() {
     SubScreenScaffold(title = "Data & Backup", onBack = { SentryNav.back() }) {
         SectionLabel("BACKUP")
         BackupCard()
 
-        SectionLabel("APPROVAL QUEUE")
-
         SectionLabel("CONTACT NOTES")
         NotesCard()
 
-        SectionLabel("REPLY LOG")
-        ReplyLogCard()
-    }
-}
-
-@Composable
-private fun ReplyLogCard() {
-    val logs by SentryAutoReplyManager.replyLogs.collectAsState()
-
-    JCard(title = "RECENT REPLIES (${logs.size})") {
-        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            JHint("Newest first")
-            ApprovalButton("Clear") { SentryAutoReplyManager.clearLogs() }
-        }
-        if (logs.isEmpty()) {
-            JHint("No replies yet.")
-        } else {
-            logs.take(30).forEach { log ->
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        "${log.senderName} • ${log.mode} • ${log.status}",
-                        color = when (log.status) {
-                        "sent" -> Ink.success
-                        "shielded" -> Ink.warning
-                        "blocked" -> Ink.text2
-                        else -> Ink.danger
-                    },
-                        fontSize = 12.5.sp,
-                    )
-                    Text("In: ${log.incomingText.take(100)}", color = Ink.text2, fontSize = 12.sp)
-                    Text("Out: ${log.replyText.take(140)}", color = Ink.text, fontSize = 12.5.sp)
-                    Spacer(Modifier.height(6.dp))
-                }
-            }
+        SectionLabel("ACTIVITY RECORDS")
+        RowCard {
+            PlainRow("Daily activity") { SentryNav.open(SubScreen.ActivityHistory) }
+            JDivider()
+            PlainRow("Report, quota and records", "Manage") { SentryNav.open(SubScreen.ActivitySettings) }
         }
     }
 }
@@ -189,6 +161,6 @@ private fun BackupCard() {
             }
         }
         status?.let { JHint(it) }
-        JHint("One JSON file with every setting.")
+        JHint("One JSON file with every setting, including your API key. Chats and activity records are not in it.")
     }
 }

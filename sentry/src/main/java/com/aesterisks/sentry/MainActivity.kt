@@ -1,8 +1,10 @@
 package com.aesterisks.sentry
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,6 +36,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aesterisks.sentry.data.activity.DailyReport
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.theme.Ink
 import com.aesterisks.sentry.theme.SentryTheme
@@ -41,6 +44,9 @@ import com.aesterisks.sentry.ui.components.JDivider
 import com.aesterisks.sentry.ui.nav.SentryNav
 import com.aesterisks.sentry.ui.nav.SubScreen
 import com.aesterisks.sentry.ui.screens.AboutScreen
+import com.aesterisks.sentry.ui.screens.ActivityDayScreen
+import com.aesterisks.sentry.ui.screens.ActivityHistoryScreen
+import com.aesterisks.sentry.ui.screens.ActivitySettingsScreen
 import com.aesterisks.sentry.ui.screens.AiPersonalityScreen
 import com.aesterisks.sentry.ui.screens.AiReplyBehaviourScreen
 import com.aesterisks.sentry.ui.screens.AppsGroupsScreen
@@ -61,12 +67,24 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SentryPreferences.init(applicationContext)
-        enableEdgeToEdge()
+        if (savedInstanceState == null) openReport(intent)
+        // The app is always dark, so the clock and icons must be light even in the phone's light theme.
+        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         setContent {
             SentryTheme {
                 SentryRoot()
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openReport(intent)
+    }
+
+    private fun openReport(intent: Intent) {
+        val day = intent.getStringExtra(DailyReport.EXTRA_DAY) ?: return
+        SentryNav.open(SubScreen.ActivityDay(day, report = true))
     }
 }
 
@@ -96,7 +114,7 @@ private fun SentryRoot() {
 
     fun select(t: Tab) {
         // A tab tap always returns to that tab — close any open sub-screen.
-        if (SentryNav.current.value != SubScreen.None) SentryNav.back()
+        SentryNav.open(SubScreen.None)
         tab = t.name
     }
 
@@ -159,6 +177,9 @@ private fun SubScreenContent(sub: SubScreen) {
         SubScreen.AiReplyBehaviour -> AiReplyBehaviourScreen()
         SubScreen.SchedulesCooldown -> SchedulesCooldownScreen()
         SubScreen.ApprovalSafety -> ApprovalSafetyScreen()
+        SubScreen.ActivityHistory -> ActivityHistoryScreen()
+        SubScreen.ActivitySettings -> ActivitySettingsScreen()
+        is SubScreen.ActivityDay -> ActivityDayScreen(sub)
     }
 }
 

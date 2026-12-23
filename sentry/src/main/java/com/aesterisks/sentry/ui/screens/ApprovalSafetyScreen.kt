@@ -18,12 +18,12 @@ fun ApprovalSafetyScreen() {
         SectionLabel("PERSONAL QUESTIONS — AUTO-ANSWERED")
         JCard {
             Row(horizontalArrangement = Arrangement.SpaceBetween) {
-                JHint("Relationships, family, salary, address, health, feelings, plans")
+                JHint("Questions about your relationships, family, salary, address, health or feelings")
                 StatusPill("Auto-replied", Ink.success)
             }
             JHint(
                 "Sentry answers on its own with a rotating line like “That’s personal — " +
-                    "Aftab will answer you himself. I’m his ai agent.” No approval, no tap, no queue."
+                    "Aftab will answer you himself. I’m his ai agent.” Everyday talk that only mentions these words still gets a normal AI reply."
             )
         }
 
@@ -33,14 +33,14 @@ fun ApprovalSafetyScreen() {
                 JHint("OTP codes, payments, bank and emergency content")
                 StatusPill("Skipped", Ink.warning)
             }
-            JHint("Ignored automatically — nothing is sent and nothing waits for you.")
+            JHint("Nothing is sent and the text never goes to Gemini.")
         }
 
-        SectionLabel("NO APPROVAL QUEUE")
+        SectionLabel("REVIEW THEM LATER")
         JCard {
             JHint(
-                "Every ordinary message gets an instant AI reply. There is nothing to " +
-                    "approve, reject or edit — the Auto-Reply switch is the only switch you need."
+                "Flagged messages are listed with their reason in the daily report and " +
+                    "under Stats, Daily activity. Mark them reviewed there."
             )
         }
     }

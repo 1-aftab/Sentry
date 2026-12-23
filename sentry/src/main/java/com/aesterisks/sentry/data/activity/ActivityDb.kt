@@ -1,0 +1,248 @@
+package com.aesterisks.sentry.data.activity
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
+
+object EventType {
+    /** An AI-written reply that was actually delivered (messaging apps and Chat). */
+    const val AI_REPLY = "ai_reply"
+    const val FALLBACK_REPLY = "fallback_reply"
+    /** A preset reply to a personal question. */
+    const val SAFETY_REPLY = "safety_reply"
+    /** One HTTP attempt to Gemini. Retries are separate events. See [Outcome]. */
+    const val API_REQUEST = "api_request"
+    const val FLAGGED = "flagged"
+    /** A message that got no reply because it was sensitive (OTP, payment, emergency). */
+    const val SAFETY_BLOCKED = "safety_blocked"
+    const val SKIPPED = "skipped"
+    /** A WhatsApp message sent automatically. Recorded next to the reply event. */
+    const val AUTO_SENT = "auto_sent"
+    const val SEND_FAILED = "send_failed"
+    const val VOICE_CALL = "voice_call"
+}
+
+object Outcome {
+    const val OK = "ok"
+    const val FAILED = "failed"
+    /** The phone never reached Google, so no quota was used. */
+    const val NO_CONNECTION = "no_connection"
+    /** Dropped because the person sent another message while Gemini was writing. */
+    const val CANCELLED = "cancelled"
+}
+
+object TotalName {
+    const val WA_AUTO_SENT = "wa_auto_sent"
+    const val WA_SAFETY = "wa_safety"
+    const val WA_SKIPPED = "wa_skipped"
+    const val LEGACY_IMPORTED = "legacy_imported"
+    const val TRACKING_SINCE = "tracking_since"
+}
+
+@Entity(
+    tableName = "events",
+    indices = [Index("dedupeKey", unique = true), Index("quotaDay"), Index("ts")],
+)
+class ActivityEvent(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Stable per real-world event, so repeated callbacks cannot be counted twice. */
+    val dedupeKey: String,
+    val type: String,
+    val ts: Long,
+    val quotaDay: String,
+    val platform: String,
+    val sender: String = "",
+    val chatKey: String = "",
+    val reason: String = "",
+    val outcome: String = "",
+    val model: String = "",
+    val httpStatus: Int = 0,
+    val attempt: Int = 0,
+    /** Encrypted with [SecretBox]. */
+    val content: ByteArray? = null,
+    /** Encrypted with [SecretBox]. */
+    val reply: ByteArray? = null,
+    val reviewedAt: Long? = null,
+)
+
+/** Conversation memory for auto-replies. One row per message, separated by [chatKey]. */
+@Entity(
+    tableName = "chat_messages",
+    indices = [Index("messageKey", unique = true), Index("chatKey", "ts"), Index("ts")],
+)
+class ChatMessageRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val messageKey: String,
+    val chatKey: String,
+    val ts: Long,
+    /** True when it was sent from this phone, by Sentry or by the owner. */
+    val fromMe: Boolean,
+    val sender: String,
+    /** Encrypted. Null for sensitive messages, which are never kept as AI context. */
+    val text: ByteArray?,
+)
+
+/** Running totals that outlive deleted records, plus a few database markers. */
+@Entity(tableName = "totals")
+data class Total(@PrimaryKey val name: String, val value: Long)
+
+@Entity(tableName = "quota_limits", primaryKeys = ["model", "keyTag"])
+data class QuotaLimit(
+    val model: String,
+    /** Fingerprint of the API key, because limits belong to that key's project. */
+    val keyTag: String,
+    val dailyLimit: Int?,
+    /** True when Google reported the limit, false when the user typed it. */
+    val fromGoogle: Boolean,
+    val updatedAt: Long,
+    /** Quota day on which Google said the daily limit was used up. */
+    val exhaustedDay: String,
+)
+
+/** One row per quota day that already had its notification. */
+@Entity(tableName = "daily_reports")
+data class DailyReportRow(@PrimaryKey val quotaDay: String, val notifiedAt: Long)
+
+data class CountRow(
+    val quotaDay: String,
+    val type: String,
+    val outcome: String,
+    val platform: String,
+    val count: Int,
+)
+
+data class ModelCount(val model: String, val count: Int)
+
+@Dao
+abstract class ActivityDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insert(event: ActivityEvent): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insert(message: ChatMessageRow): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insert(total: Total): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insert(report: DailyReportRow): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun put(limit: QuotaLimit)
+
+    @Query("UPDATE totals SET value = value + :by WHERE name = :name")
+    protected abstract suspend fun increase(name: String, by: Long)
+
+    /** Returns false, and changes nothing, when this event was already recorded. */
+    @Transaction
+    open suspend fun record(event: ActivityEvent, total: String?): Boolean {
+        if (insert(event) == -1L) return false
+        if (total != null) {
+            insert(Total(total, 0))
+            increase(total, 1)
+        }
+        return true
+    }
+
+    /** Carries the pre-1.6.0 all-time counters over, exactly once. */
+    @Transaction
+    open suspend fun importLegacyTotals(totals: Map<String, Long>, nowMs: Long) {
+        insert(Total(TotalName.TRACKING_SINCE, nowMs))
+        if (insert(Total(TotalName.LEGACY_IMPORTED, nowMs)) == -1L) return
+        totals.forEach { (name, value) ->
+            insert(Total(name, 0))
+            increase(name, value)
+        }
+    }
+
+    @Query("SELECT quotaDay, type, outcome, platform, COUNT(*) AS count FROM events WHERE quotaDay = :day GROUP BY type, outcome, platform")
+    abstract fun watchCounts(day: String): Flow<List<CountRow>>
+
+    @Query("SELECT quotaDay, type, outcome, platform, COUNT(*) AS count FROM events WHERE quotaDay = :day GROUP BY type, outcome, platform")
+    abstract suspend fun counts(day: String): List<CountRow>
+
+    @Query("SELECT quotaDay, type, outcome, platform, COUNT(*) AS count FROM events GROUP BY quotaDay, type, outcome, platform ORDER BY quotaDay DESC")
+    abstract fun watchAllCounts(): Flow<List<CountRow>>
+
+    @Query("SELECT * FROM events WHERE quotaDay = :day AND type IN (:types) ORDER BY ts DESC, id DESC LIMIT :limit")
+    abstract fun watchEvents(day: String, types: List<String>, limit: Int): Flow<List<ActivityEvent>>
+
+    @Query("SELECT model, COUNT(*) AS count FROM events WHERE quotaDay = :day AND type = 'api_request' AND outcome != 'no_connection' GROUP BY model")
+    abstract fun watchRequestsByModel(day: String): Flow<List<ModelCount>>
+
+    @Query("UPDATE events SET reviewedAt = :at WHERE id = :id AND reviewedAt IS NULL")
+    abstract suspend fun markReviewed(id: Long, at: Long)
+
+    @Query("SELECT * FROM totals")
+    abstract fun watchTotals(): Flow<List<Total>>
+
+    @Query("SELECT value FROM totals WHERE name = :name")
+    abstract suspend fun total(name: String): Long?
+
+    @Query("SELECT * FROM quota_limits WHERE keyTag = :keyTag")
+    abstract fun watchLimits(keyTag: String): Flow<List<QuotaLimit>>
+
+    @Query("SELECT * FROM quota_limits WHERE keyTag = :keyTag")
+    abstract suspend fun limits(keyTag: String): List<QuotaLimit>
+
+    @Query("SELECT * FROM chat_messages WHERE chatKey = :chatKey AND ts >= :since ORDER BY ts DESC, id DESC LIMIT :limit")
+    abstract suspend fun recentMessages(chatKey: String, since: Long, limit: Int): List<ChatMessageRow>
+
+    @Query("SELECT messageKey FROM chat_messages WHERE messageKey IN (:keys)")
+    abstract suspend fun knownMessages(keys: List<String>): List<String>
+
+    @Query("DELETE FROM events WHERE ts < :before")
+    protected abstract suspend fun deleteEventsBefore(before: Long)
+
+    @Query("DELETE FROM chat_messages WHERE ts < :before")
+    protected abstract suspend fun deleteMessagesBefore(before: Long)
+
+    @Transaction
+    open suspend fun deleteBefore(before: Long) {
+        deleteEventsBefore(before)
+        deleteMessagesBefore(before)
+    }
+
+    @Query("DELETE FROM events WHERE ts >= :from AND ts <= :to")
+    protected abstract suspend fun deleteEventsBetween(from: Long, to: Long)
+
+    @Query("DELETE FROM chat_messages WHERE ts >= :from AND ts <= :to")
+    protected abstract suspend fun deleteMessagesBetween(from: Long, to: Long)
+
+    @Transaction
+    open suspend fun deleteBetween(from: Long, to: Long) {
+        deleteEventsBetween(from, to)
+        deleteMessagesBetween(from, to)
+    }
+}
+
+@Database(
+    entities = [
+        ActivityEvent::class, ChatMessageRow::class, Total::class,
+        QuotaLimit::class, DailyReportRow::class,
+    ],
+    version = 1,
+    exportSchema = true,
+)
+abstract class ActivityDb : RoomDatabase() {
+    abstract fun dao(): ActivityDao
+
+    companion object {
+        /** Also listed in res/xml/backup_rules.xml and data_extraction_rules.xml. */
+        private const val FILE = "sentry_activity.db"
+
+        // No destructive fallback on purpose: a future schema change must ship a migration.
+        fun open(context: Context): ActivityDb =
+            Room.databaseBuilder(context.applicationContext, ActivityDb::class.java, FILE).build()
+    }
+}

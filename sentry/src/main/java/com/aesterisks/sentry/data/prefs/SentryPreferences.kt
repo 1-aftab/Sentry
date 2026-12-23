@@ -2,6 +2,7 @@ package com.aesterisks.sentry.data.prefs
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.aesterisks.sentry.data.activity.TotalName
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -70,16 +71,29 @@ object SentryPreferences {
         val p = context.getSharedPreferences("sentry_prefs", Context.MODE_PRIVATE)
         sp = p
         all.forEach { it.load(p) }
+        // Settings from older versions. The old approval queue held message text in plain form.
+        val stale = OLD_KEYS.filter(p::contains)
+        if (stale.isNotEmpty()) p.edit().apply { stale.forEach(::remove) }.apply()
+        val now = System.currentTimeMillis()
+        if (ignoreBefore.value == 0L) ignoreBefore.set(now)
+        if (reportSince.value == 0L) reportSince.set(now)
     }
+
+    private val OLD_KEYS = listOf(
+        "reply_mode", "direct_saved_contacts", "only_allowed_contacts", "allowed_contacts",
+        "approval_scope", "otp_guard", "quota_date_key", "quota_ai_ok", "quota_ai_fail",
+        "quota_fallback", "stat_approved", "stat_rejected", "pending_queue_json",
+        "acted_message_ids", "reject_fallback_idx",
+    )
 
     // ---- master
     val autoReplyEnabled = pref("auto_reply_enabled", false)
-    /** "direct" = reply automatically to saved contacts, "confirm" = queue for approval. */
-    val replyMode = pref("reply_mode", "confirm")
-    val directSavedContacts = pref("direct_saved_contacts", true)
-    val cooldownSecs = pref("cooldown_secs", 120)
-    val onlyAllowedContacts = pref("only_allowed_contacts", false)
-    val allowedContacts = pref("allowed_contacts", "")
+    /** When auto-reply was last switched on. Older messages are not answered on a catch-up. */
+    val enabledAt = pref("enabled_at", 0L)
+    /** Gap between replies to one person. 0 = off. */
+    val cooldownSecs = pref("cooldown_secs", 0)
+    /** How long a chat is left alone after the owner opens it or replies in it. 0 = off. */
+    val pauseMins = pref("pause_mins", 5)
     val excludedContacts = pref("excluded_contacts", "")
     /** Packages the engine listens to (WhatsApp on by default). */
     val appsEnabled = pref("apps_enabled", "com.whatsapp,com.whatsapp.w4b")
@@ -99,24 +113,24 @@ object SentryPreferences {
     /** Style examples: a few of the user's real replies, used as few-shot in the prompt. */
     val styleExamples = pref("style_examples", "")
 
-    // ---- approvals / safety
-    /** Everyone | allowlist — who can trigger a Smart Confirm approval notification. */
-    val approvalScope = pref("approval_scope", "everyone")
-    val otpGuard = pref("otp_guard", true)
-
     // ---- schedule (quiet hours)
     val scheduleEnabled = pref("schedule_enabled", false)
     val scheduleStart = pref("schedule_start", 22)   // hour 0..23 (inclusive)
     val scheduleEnd = pref("schedule_end", 7)        // hour 0..23 (exclusive)
 
-    // ---- VIP (bypass cooldown + approval, always instant)
+    // ---- VIP (bypass cooldown)
     val vipContacts = pref("vip_contacts", "")
 
-    // ---- quota dashboard (local counters, reset at the daily Gemini reset ~13:30 IST)
-    val quotaDateKey = pref("quota_date_key", "")
-    val quotaAiOk = pref("quota_ai_ok", 0)
-    val quotaAiFail = pref("quota_ai_fail", 0)
-    val quotaFallback = pref("quota_fallback", 0)
+    // ---- activity records and daily report
+    val reportEnabled = pref("report_enabled", true)
+    /** Minutes after local midnight. */
+    val reportTime = pref("report_time", 21 * 60)
+    /** When the report was switched on or moved, so an earlier slot is not sent late. */
+    val reportSince = pref("report_since", 0L)
+    /** 7 | 30 | 90 days, or 0 = keep forever. */
+    val retentionDays = pref("retention_days", 30)
+    /** Messages older than this were handled by an older version, or their records were deleted. */
+    val ignoreBefore = pref("ignore_before", 0L)
 
     // ---- chat (text chatbot screen)
     val chatHistory = pref("chat_history", "")
@@ -150,26 +164,33 @@ object SentryPreferences {
     /** Free-form behavioural instructions appended to every draft prompt. */
     val customInstructions = pref("custom_instructions", "")
 
-    // ---- Part 9: activity counters (bumped exactly once per message) ----
-    val statSent = pref("stat_sent", 0)
-    val statHeld = pref("stat_held", 0)
-    val statApproved = pref("stat_approved", 0)
-    val statRejected = pref("stat_rejected", 0)
-    val statIgnored = pref("stat_ignored", 0)
-    val statBlocked = pref("stat_blocked", 0)
+    // ---- all-time counters from before 1.6.0, imported once into the activity database
+    private val statSent = pref("stat_sent", 0)
+    private val statHeld = pref("stat_held", 0)
+    private val statIgnored = pref("stat_ignored", 0)
+    private val statBlocked = pref("stat_blocked", 0)
 
-    // ---- Parts 1-3: persistent approval state ----
-    /** Serialized pending approval queue — survives process restarts. */
-    val pendingQueueJson = pref("pending_queue_json", "")
-    /** Message ids already acted on (approve/reject) — double-send protection. */
-    val actedMessageIds = pref("acted_message_ids", "")
-    /** Rotating index so reject fallbacks never repeat back-to-back. */
-    val rejectFallbackIdx = pref("reject_fallback_idx", 0)
+    fun legacyTotals(): Map<String, Long> = mapOf(
+        TotalName.WA_AUTO_SENT to statSent.value.toLong(),
+        TotalName.WA_SAFETY to statHeld.value.toLong(),
+        TotalName.WA_SKIPPED to (statIgnored.value + statBlocked.value).toLong(),
+    )
+
+    fun setAutoReply(on: Boolean) {
+        if (on) enabledAt.set(System.currentTimeMillis())
+        autoReplyEnabled.set(on)
+    }
+
+    /** State of this phone rather than a setting, so it stays out of backup files. */
+    private val deviceOnly: Set<Pref<*>> by lazy {
+        setOf(enabledAt, reportSince, ignoreBefore, statSent, statHeld, statIgnored, statBlocked)
+    }
 
     /** Serialize every setting into a shareable JSON backup. */
     fun backupJson(): String {
         val arr = JSONArray()
         all.forEach { p ->
+            if (p in deviceOnly) return@forEach
             val o = JSONObject().put("k", p.key)
             when (val v = p.value) {
                 is Boolean -> o.put("t", "b").put("v", v)
@@ -194,7 +215,7 @@ object SentryPreferences {
             val o = arr.optJSONObject(i) ?: continue
             val key = o.optString("k")
             val type = o.optString("t")
-            val target = all.firstOrNull { it.key == key } ?: continue
+            val target = all.firstOrNull { it.key == key && it !in deviceOnly } ?: continue
             val v: Any = when (type) {
                 "b" -> o.optBoolean("v")
                 "i" -> o.optInt("v")

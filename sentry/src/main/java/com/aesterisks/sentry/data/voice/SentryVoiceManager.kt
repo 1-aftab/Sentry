@@ -6,6 +6,8 @@ import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.util.Log
+import com.aesterisks.sentry.data.activity.ActivityLog
+import com.aesterisks.sentry.data.activity.EventType
 import com.aesterisks.sentry.data.live.GeminiLiveWebSocket
 import com.aesterisks.sentry.data.prompt.ThoughtLeakFilter
 import com.aesterisks.sentry.data.prefs.SentryPreferences
@@ -47,6 +49,7 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var ws: GeminiLiveWebSocket? = null
+    @Volatile private var callCounted = false
 
     private val micRunning = AtomicBoolean(false)
     @Volatile private var micMuted = false
@@ -67,6 +70,7 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
         }
         _lastError.value = null
         _transcript.value = ""
+        callCounted = false
         _phase.value = Phase.CONNECTING
         _status.value = "Connecting…"
 
@@ -232,6 +236,11 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
         when {
             status == "LIVE" -> {
                 _phase.value = Phase.ACTIVE
+                if (!callCounted) {
+                    // Reconnecting during a call is still the same call.
+                    callCounted = true
+                    ActivityLog.recordAsync(EventType.VOICE_CALL, ActivityLog.VOICE)
+                }
                 _lastError.value = null
             }
             status == "OFFLINE" && _phase.value != Phase.IDLE -> {

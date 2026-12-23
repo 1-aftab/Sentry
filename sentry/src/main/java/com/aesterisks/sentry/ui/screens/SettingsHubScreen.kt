@@ -53,7 +53,7 @@ fun SettingsHubScreen() {
             Icons.Outlined.SmartToy, SubScreen.AiPersonality,
         ),
         Entry(
-            "Auto-Reply", "automation rules allowlist excluded vip cooldown groups apps quiet hours",
+            "Auto-Reply", "automation rules excluded vip cooldown groups apps quiet hours",
             "Rules, contacts, apps, schedules",
             Icons.Outlined.Reply, SubScreen.AutoReplySettings,
         ),
@@ -63,8 +63,8 @@ fun SettingsHubScreen() {
             Icons.Outlined.Lock, SubScreen.SystemAuth,
         ),
         Entry(
-            "Data & Backup", "data backup export import approval queue reply logs contact notes",
-            "Backup, queue, logs, notes",
+            "Data & Backup", "data backup export import activity records contact notes",
+            "Backup, notes, activity records",
             Icons.Outlined.Backup, SubScreen.DataBackup,
         ),
         Entry(

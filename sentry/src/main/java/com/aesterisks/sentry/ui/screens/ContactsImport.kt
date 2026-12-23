@@ -48,8 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Imports contacts from the phone book and lets the user drop them into the
- * allowlist or the exclude list. Handles the READ_CONTACTS runtime request
+ * Adds people from the phone book to the exclude list. Handles the READ_CONTACTS runtime request
  * itself; falls back to app settings when permanently denied.
  */
 @Composable
@@ -77,21 +76,16 @@ fun ImportContactsButton(modifier: Modifier = Modifier) {
     if (showPicker) {
         ContactsPickerDialog(
             onDismiss = { showPicker = false },
-            onChoose = { names, target ->
-                addContactsToPref(target, names)
+            onChoose = { names ->
+                addExcluded(names)
                 showPicker = false
             },
         )
     }
 }
 
-private fun addContactsToPref(target: String, names: List<String>) {
-    if (names.isEmpty()) return
-    val pref = when (target) {
-        "allow" -> SentryPreferences.allowedContacts
-        "exclude" -> SentryPreferences.excludedContacts
-        else -> return
-    }
+private fun addExcluded(names: List<String>) {
+    val pref = SentryPreferences.excludedContacts
     val current = pref.value
         .split(',', '\n')
         .map { it.trim() }
@@ -104,7 +98,7 @@ private fun addContactsToPref(target: String, names: List<String>) {
 @Composable
 private fun ContactsPickerDialog(
     onDismiss: () -> Unit,
-    onChoose: (List<String>, String) -> Unit,
+    onChoose: (List<String>) -> Unit,
 ) {
     val context = LocalContext.current
     var loading by remember { mutableStateOf(true) }
@@ -187,20 +181,14 @@ private fun ContactsPickerDialog(
                         }
                     }
                 }
-                JHint("Pick people, then choose where they go.")
+                JHint("Sentry never replies to the people you pick.")
             }
         },
         confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(
-                    onClick = { onChoose(checked.toList(), "allow") },
-                    enabled = checked.isNotEmpty(),
-                ) { Text("→ Allowlist", color = Ink.accent, fontSize = 13.sp) }
-                TextButton(
-                    onClick = { onChoose(checked.toList(), "exclude") },
-                    enabled = checked.isNotEmpty(),
-                ) { Text("→ Exclude", color = Ink.danger, fontSize = 13.sp) }
-            }
+            TextButton(
+                onClick = { onChoose(checked.toList()) },
+                enabled = checked.isNotEmpty(),
+            ) { Text("Exclude", color = Ink.danger, fontSize = 13.sp) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel", color = Ink.text2, fontSize = 13.sp) }

@@ -32,7 +32,7 @@ fun AppsGroupsScreen() {
                 val next = if (on) selectedApps + pkg else selectedApps - pkg
                 SentryPreferences.appsEnabled.set(next.joinToString(","))
             }
-            JHint("WhatsApp is always on. Others use the same quick-reply notifications.")
+            JHint("Sentry only answers in the apps you select here.")
         }
 
         SectionLabel("GROUP CHATS")

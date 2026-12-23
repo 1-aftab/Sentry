@@ -1,18 +1,16 @@
 package com.aesterisks.sentry.data.chat
 
+import com.aesterisks.sentry.data.activity.ActivityLog
+import com.aesterisks.sentry.data.activity.EventType
+import com.aesterisks.sentry.data.gemini.GeminiApi
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 /**
  * Multi-conversation Gemini chat (Parts 5-6).
@@ -26,17 +24,7 @@ object GeminiChatManager {
 
     data class Msg(val role: String, val text: String)
 
-    private const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
-    private val MODELS = listOf("gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-lite-latest")
     private const val HISTORY_LIMIT = 30
-
-    private val client: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(10_000, TimeUnit.MILLISECONDS)
-            .readTimeout(45_000, TimeUnit.MILLISECONDS)
-            .writeTimeout(10_000, TimeUnit.MILLISECONDS)
-            .build()
-    }
 
     /** null = brand-new unsaved chat (launch default, Part 5.1). */
     private val _activeId = MutableStateFlow<String?>(null)
@@ -102,47 +90,7 @@ object GeminiChatManager {
             _activeId.value = convId
         }
 
-        _activeMessages.value = _activeMessages.value + Msg("user", text)
-        ChatStore.appendMessage(convId, ChatMessage("user", text, System.currentTimeMillis()))
-
-        _busy.value = true
-        try {
-            val history = _activeMessages.value
-            val payload = buildPayload(history)
-            var lastErr = "unknown error"
-            for (model in MODELS) {
-                val result = try {
-                    val req = Request.Builder()
-                        .url("$BASE_URL/$model:generateContent")
-                        .header("x-goog-api-key", apiKey)
-                        .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
-                        .build()
-                    client.newCall(req).execute().use { resp ->
-                        val body = resp.body?.string() ?: ""
-                        if (!resp.isSuccessful) {
-                            lastErr = "HTTP ${resp.code}"
-                            null
-                        } else {
-                            parseReply(body)
-                        }
-                    }
-                } catch (e: Exception) {
-                    lastErr = e.message ?: "network error"
-                    null
-                }
-                if (result != null) {
-                    _activeMessages.value = _activeMessages.value + Msg("model", result)
-                    ChatStore.appendMessage(convId, ChatMessage("model", result, System.currentTimeMillis()))
-                    _lastError.value = null
-                    return@withContext null
-                }
-            }
-            val err = "Gemini unreachable ($lastErr)"
-            _lastError.value = err
-            return@withContext err
-        } finally {
-            _busy.value = false
-        }
+        ask(convId, text)
     }
 
     // ---------------- message-level actions (Part 5.6) ----------------
@@ -170,7 +118,8 @@ object GeminiChatManager {
         val prompt = msgs[userIdx].text
         _activeMessages.value = kept
         ChatStore.replaceMessages(convId, kept.map { ChatMessage(it.role, it.text, System.currentTimeMillis()) })
-        return sendInternal(prompt, alreadyRecordedUser = false, convId = convId)
+        if (SentryPreferences.liveApiKey.value.isBlank()) return "Add your Gemini API key first."
+        return withContext(Dispatchers.IO) { ask(convId, prompt) }
     }
 
     fun deleteMessage(index: Int) {
@@ -201,48 +150,34 @@ object GeminiChatManager {
         }
     }
 
-    private suspend fun sendInternal(
-        userText: String,
-        alreadyRecordedUser: Boolean,
-        convId: String,
-    ): String? = withContext(Dispatchers.IO) {
-        val apiKey = SentryPreferences.liveApiKey.value.trim()
-        if (apiKey.isBlank()) return@withContext "Add your Gemini API key first."
-        if (!alreadyRecordedUser) {
-            _activeMessages.value = _activeMessages.value + Msg("user", userText)
-            ChatStore.appendMessage(convId, ChatMessage("user", userText, System.currentTimeMillis()))
-        }
+    /** Adds the user's message, asks Gemini and stores the answer. Null = success, else error text. */
+    private suspend fun ask(convId: String, text: String): String? {
+        _activeMessages.value = _activeMessages.value + Msg("user", text)
+        ChatStore.appendMessage(convId, ChatMessage("user", text, System.currentTimeMillis()))
         _busy.value = true
         try {
             val payload = buildPayload(_activeMessages.value)
-            var lastErr = "unknown error"
-            for (model in MODELS) {
-                val result = try {
-                    val req = Request.Builder()
-                        .url("$BASE_URL/$model:generateContent")
-                        .header("x-goog-api-key", apiKey)
-                        .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
-                        .build()
-                    client.newCall(req).execute().use { resp ->
-                        val body = resp.body?.string() ?: ""
-                        if (!resp.isSuccessful) { lastErr = "HTTP ${resp.code}"; null } else parseReply(body)
-                    }
-                } catch (e: Exception) {
-                    lastErr = e.message ?: "network error"; null
-                }
-                if (result != null) {
-                    _activeMessages.value = _activeMessages.value + Msg("model", result)
-                    ChatStore.appendMessage(convId, ChatMessage("model", result, System.currentTimeMillis()))
-                    return@withContext null
-                }
+            val result = GeminiApi.generate(
+                platform = ActivityLog.CHAT,
+                budgetMs = 90_000, attemptTimeoutMs = 45_000, disableThinking = false,
+            ) { payload }
+            val answer = result.text?.take(4000)
+            if (answer == null) {
+                _lastError.value = "Gemini unreachable (${result.error})"
+                return _lastError.value
             }
-            return@withContext "Gemini unreachable ($lastErr)"
+            ChatStore.appendMessage(convId, ChatMessage("model", answer, System.currentTimeMillis()))
+            // The user may have opened another conversation while waiting.
+            if (_activeId.value == convId) _activeMessages.value = _activeMessages.value + Msg("model", answer)
+            ActivityLog.record(EventType.AI_REPLY, ActivityLog.CHAT, model = result.model)
+            _lastError.value = null
+            return null
         } finally {
             _busy.value = false
         }
     }
 
-    // ---------------- payload / parsing ----------------
+    // ---------------- payload ----------------
 
     private fun buildPayload(history: List<Msg>): String {
         val persona = SentryPreferences.aiPersona.value.trim().take(300)
@@ -267,18 +202,5 @@ object GeminiChatManager {
             .put("contents", contents)
             .put("generationConfig", JSONObject().put("temperature", 0.8).put("maxOutputTokens", 2048))
             .toString()
-    }
-
-    private fun parseReply(body: String): String? {
-        val json = runCatching { JSONObject(body) }.getOrNull() ?: return null
-        val parts = json.optJSONArray("candidates")?.optJSONObject(0)
-            ?.optJSONObject("content")?.optJSONArray("parts") ?: return null
-        for (i in 0 until parts.length()) {
-            val part = parts.optJSONObject(i) ?: continue
-            if (part.optBoolean("thought")) continue
-            val t = part.optString("text").trim()
-            if (t.isNotBlank()) return t.take(4000)
-        }
-        return null
     }
 }
