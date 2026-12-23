@@ -1,0 +1,27 @@
+# Gradle / Kotlin
+.gradle/
+.kotlin/
+build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE / OS
+*.iml
+.idea/
+.DS_Store
+
+# Build outputs - APKs are published on GitHub Releases, never committed
+*.apk
+*.aab
+
+# Signing keys - never commit these (see "Releasing" in README.md)
+*.jks
+*.keystore
+*.p12
+*.b64
+keystore.properties
+
+# Files downloaded from Google Drive
+google_drive/

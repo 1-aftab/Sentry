@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sentry_window_bg">#0A0A0A</color>
+    <style name="Theme.Sentry" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/sentry_window_bg</item>
+        <item name="android:statusBarColor">@color/sentry_window_bg</item>
+        <item name="android:navigationBarColor">@color/sentry_window_bg</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

@@ -1,0 +1,23 @@
+name: Build check
+
+# Confirms that a pull request compiles before it is merged. Publishes and stores nothing.
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/wrapper-validation@v6
+      - run: ./gradlew :sentry:assembleRelease --no-daemon --no-configuration-cache --console=plain

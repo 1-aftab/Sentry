@@ -1,1 +1,143 @@
+<div align="center">
+
+<img src="sentry/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png" width="110" alt="Sentry icon">
+
 # Sentry
+
+**AI auto-replies, chat and live voice for Android, powered by your own Gemini key.**
+
+[![Release](https://img.shields.io/github/v/release/1-aftab/Sentry?label=release&color=6C4DFF)](https://github.com/1-aftab/Sentry/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/1-aftab/Sentry/total?color=6C4DFF)](https://github.com/1-aftab/Sentry/releases)
+![Android 7.0+](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
+
+### [⬇️ Download the latest APK](https://github.com/1-aftab/Sentry/releases/latest)
+
+<img src="docs/screenshots/chat.jpg" width="19%" alt="Chat tab"> <img src="docs/screenshots/replies.jpg" width="19%" alt="Replies tab"> <img src="docs/screenshots/voice.jpg" width="19%" alt="Voice tab"> <img src="docs/screenshots/stats.jpg" width="19%" alt="Stats tab"> <img src="docs/screenshots/settings.jpg" width="19%" alt="Settings">
+
+</div>
+
+## What it does
+
+Sentry reads incoming message notifications and answers them for you through the notification's own quick-reply button. It needs no root and no accessibility access. It also includes an AI chat and a live voice call.
+
+- **Auto-reply** for WhatsApp and WhatsApp Business. Telegram and Instagram can be switched on in settings.
+- **Replies in your style.** Set the tone, length, emoji use, humour and language, and paste a few of your real messages for it to imitate.
+- **You choose who gets replies:** everyone or an allowlist, plus excluded contacts and VIPs who skip the cooldown.
+- **Group chats:** off, only when a message contains an @mention or continues a recent thread, or always.
+- **Pacing:** a cooldown per person (2 minutes by default) and quiet hours.
+- **Fallback replies** that rotate when AI is off or unavailable.
+- **AI chat** with saved conversations you can search, pin and rename.
+- **Live voice calls** with Gemini.
+- **Quick pause** from a home-screen widget, a Quick Settings tile or the notification.
+- **Reply log, daily stats, contact notes** and settings backup.
+
+## Install
+
+1. On your phone, open the [latest release](https://github.com/1-aftab/Sentry/releases/latest) and download `Sentry-vX.Y.Z.apk`.
+2. Open the file. If Android asks, allow your browser or file manager to install unknown apps.
+3. Tap **Install**.
+
+Sentry is not on the Play Store, so Play Protect may show a warning. Only install APKs from this repository's Releases page. Each release lists the file's SHA-256 so you can check it.
+
+| Requirement | |
+|---|---|
+| Android | 7.0 (API 24) or newer |
+| Download size | About 14 MB |
+| Gemini API key | Your own, from [Google AI Studio](https://aistudio.google.com/apikey) |
+| Internet | Needed for AI replies, chat and voice |
+
+## Setup
+
+1. **Add your key.** Open **Stats → Gemini API key** and paste it. Without a key, only the fallback replies work.
+2. **Allow notification access.** Open **Replies → Fix setup** and grant it. This is what lets Sentry see and answer messages.
+3. **Allow unrestricted battery** on the same screen, so Android doesn't stop Sentry in the background. Some brands also need auto-start.
+4. **Choose who gets replies.** The default is everyone, so set an allowlist first if you want to try it with a few people.
+5. **Turn it on.** Tap **Resume** on the Replies tab.
+
+> **"Restricted setting" message on Android 13 or newer?** Open Android **Settings → Apps → Sentry**, tap **⋮** at the top right, choose **Allow restricted settings**, then grant notification access again.
+
+## Updating
+
+Download the newer APK and open it. Android installs it **over the old version** and keeps your settings, chats and key. **Don't uninstall first**, because uninstalling deletes your data.
+
+Sentry does not update itself. To check for a new version, use **Settings → About → Releases on GitHub**, or watch this repository's releases. Older versions stay available on the [Releases page](https://github.com/1-aftab/Sentry/releases), but Android won't install an older version over a newer one.
+
+## Before you turn it on
+
+- **Personal questions get a fixed reply.** Messages that look personal (family, relationships, money, address, health, plans) are answered with a preset line such as *"That's personal — Aftab will answer you himself. I'm his ai agent."* The name is built into this version and can't be changed in settings.
+- **Payment and OTP messages are skipped.** Messages mentioning things like OTPs, UPI, bank details or emergencies normally get no reply. This works by matching keywords, so it can miss some.
+- **AI replies don't say they are AI.** They are written as if you typed them, so consider telling the people you talk to.
+- **AI makes mistakes.** Check the reply log from time to time.
+- **WhatsApp and other apps may restrict automated messaging.** Use Sentry at your own risk.
+
+## Privacy
+
+- Sentry has no server, account, ads or analytics.
+- When AI replies are on, the message, the sender's name, recent replies to that person and any notes you saved are sent to **Google's Gemini API** using your key. Chat and voice calls also go to Gemini. Google's terms apply.
+- Your key, settings and chats are stored in the app's private storage on your phone. If Android backup is enabled on your phone, they may be included in it.
+- **Exported backup files contain your API key in plain text.** Don't share them.
+
+| Permission | Why |
+|---|---|
+| Notification access | Read incoming messages and send quick replies |
+| Microphone | Live voice calls |
+| Contacts (optional) | Import people into your lists and match saved contacts |
+| Notifications | Show status and the Pause button |
+| Ignore battery optimisation | Keep replies working in the background |
+| Internet | Connect to Gemini |
+
+## Troubleshooting
+
+| Problem | Try this |
+|---|---|
+| No replies are sent | Check that Replies says **On**, notification access is granted, and WhatsApp notifications are enabled |
+| It stops after a while | Allow unrestricted battery and auto-start |
+| Only fallback replies are sent | Check your Gemini key and quota. The Replies tab shows the last AI attempt |
+| It replied once, then went quiet | The cooldown is active. Change it under **Cooldown and quiet hours** |
+| "App not installed" when updating | The installed copy came from a different source, or it is a newer version |
+
+Found a bug? [Open an issue](https://github.com/1-aftab/Sentry/issues) with your phone model, Android version and Sentry version.
+
+## Tech used
+
+| | |
+|---|---|
+| Language | Kotlin 2.3, coroutines and StateFlow |
+| Interface | Jetpack Compose, Material 3, Manrope typeface |
+| AI | Google Gemini REST API for text, Gemini Live over WebSocket for voice |
+| Networking | OkHttp 4 |
+| Messaging | Android `NotificationListenerService` and `RemoteInput` |
+| Voice orb | Three.js in a WebView |
+| Build | Gradle 9.6, Android Gradle Plugin 9.5, JDK 21, compile SDK 37 |
+| Releases | GitHub Actions and GitHub Releases |
+
+## Build from source
+
+You need JDK 21 and the Android SDK (Android Studio installs both).
+
+```bash
+git clone https://github.com/1-aftab/Sentry.git
+cd Sentry
+./gradlew :sentry:assembleDebug
+```
+
+The APK is written to `sentry/build/outputs/apk/debug/`. It is signed with your own debug key, so it can't be installed over an official release.
+
+<details>
+<summary><b>Releasing a new version (maintainer)</b></summary>
+
+1. In `sentry/version.json`, raise `version_name` (for example `1.6.0`) **and** `version_code` (`7` → `8`), then update `release_notes` and `changelog`.
+2. Merge to `main`.
+
+GitHub Actions builds the APK, checks its version and signature, and publishes it as a new release. Existing releases are never changed or deleted. The APK is attached to the release only, so it uses no Actions artifact storage.
+
+The workflow needs two repository secrets: `SENTRY_KEYSTORE_BASE64` and `SENTRY_KEYSTORE_PASSWORD`. Keep a private backup of the signing key. Without it, no new version can update the installed app. Never commit it.
+
+</details>
+
+## License
+
+[GNU GPL v3](LICENSE). Three.js is MIT licensed and Manrope is under the SIL Open Font License.
+
+Sentry is not affiliated with or endorsed by WhatsApp, Meta, Telegram or Google.

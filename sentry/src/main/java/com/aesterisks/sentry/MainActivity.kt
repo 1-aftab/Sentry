@@ -1,0 +1,240 @@
+package com.aesterisks.sentry
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aesterisks.sentry.data.prefs.SentryPreferences
+import com.aesterisks.sentry.theme.Ink
+import com.aesterisks.sentry.theme.SentryTheme
+import com.aesterisks.sentry.ui.components.JDivider
+import com.aesterisks.sentry.ui.nav.SentryNav
+import com.aesterisks.sentry.ui.nav.SubScreen
+import com.aesterisks.sentry.ui.screens.AboutScreen
+import com.aesterisks.sentry.ui.screens.AiPersonalityScreen
+import com.aesterisks.sentry.ui.screens.AiReplyBehaviourScreen
+import com.aesterisks.sentry.ui.screens.AppsGroupsScreen
+import com.aesterisks.sentry.ui.screens.ApprovalSafetyScreen
+import com.aesterisks.sentry.ui.screens.AutoReplyScreen
+import com.aesterisks.sentry.ui.screens.AutoReplySettingsScreen
+import com.aesterisks.sentry.ui.screens.ChatScreen
+import com.aesterisks.sentry.ui.screens.DataBackupScreen
+import com.aesterisks.sentry.ui.screens.DashboardScreen
+import com.aesterisks.sentry.ui.screens.GeneralScreen
+import com.aesterisks.sentry.ui.screens.SchedulesCooldownScreen
+import com.aesterisks.sentry.ui.screens.SettingsHubScreen
+import com.aesterisks.sentry.ui.screens.SystemAuthScreen
+import com.aesterisks.sentry.ui.screens.VoiceScreen
+import com.aesterisks.sentry.ui.screens.WhoGetsRepliesScreen
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        SentryPreferences.init(applicationContext)
+        enableEdgeToEdge()
+        setContent {
+            SentryTheme {
+                SentryRoot()
+            }
+        }
+    }
+}
+
+private enum class Tab(val label: String) {
+    CHAT("Chat"),
+    AUTOREPLY("Replies"),
+    VOICE("Voice"),
+    STATS("Stats"),
+}
+
+/** Sub-screens that render beside the Replies list on wide (tablet) layouts. */
+private val replyFamily = setOf(
+    SubScreen.WhoGetsReplies,
+    SubScreen.AppsGroups,
+    SubScreen.AiReplyBehaviour,
+    SubScreen.SchedulesCooldown,
+    SubScreen.ApprovalSafety,
+)
+
+@Composable
+private fun SentryRoot() {
+    var tab by rememberSaveable { mutableStateOf(Tab.CHAT.name) }
+    val current = Tab.valueOf(tab)
+    val sub by SentryNav.current.collectAsState()
+    val wide = LocalConfiguration.current.screenWidthDp >= 840
+    val twoPane = wide && sub in replyFamily
+
+    fun select(t: Tab) {
+        // A tab tap always returns to that tab — close any open sub-screen.
+        if (SentryNav.current.value != SubScreen.None) SentryNav.back()
+        tab = t.name
+    }
+
+    Scaffold(
+        containerColor = Ink.bg,
+        bottomBar = { if (!wide) PhoneNavBar(current, ::select) },
+    ) { padding ->
+        Row(
+            Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            if (wide) {
+                NavRail(current, ::select)
+                JDividerVertical()
+            }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+            ) {
+                when {
+                    twoPane -> Row(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            AutoReplyScreen()
+                        }
+                        JDividerVertical()
+                        Box(Modifier.weight(1.4f).fillMaxHeight()) {
+                            SubScreenContent(sub)
+                        }
+                    }
+
+                    sub == SubScreen.None -> when (current) {
+                        Tab.CHAT -> ChatScreen()
+                        Tab.AUTOREPLY -> AutoReplyScreen()
+                        Tab.VOICE -> VoiceScreen()
+                        Tab.STATS -> DashboardScreen()
+                    }
+
+                    else -> SubScreenContent(sub)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubScreenContent(sub: SubScreen) {
+    when (sub) {
+        SubScreen.None -> Unit
+        SubScreen.SettingsHub -> SettingsHubScreen()
+        SubScreen.General -> GeneralScreen()
+        SubScreen.AiPersonality -> AiPersonalityScreen()
+        SubScreen.AutoReplySettings -> AutoReplySettingsScreen()
+        SubScreen.SystemAuth -> SystemAuthScreen()
+        SubScreen.DataBackup -> DataBackupScreen()
+        SubScreen.About -> AboutScreen()
+        SubScreen.WhoGetsReplies -> WhoGetsRepliesScreen()
+        SubScreen.AppsGroups -> AppsGroupsScreen()
+        SubScreen.AiReplyBehaviour -> AiReplyBehaviourScreen()
+        SubScreen.SchedulesCooldown -> SchedulesCooldownScreen()
+        SubScreen.ApprovalSafety -> ApprovalSafetyScreen()
+    }
+}
+
+/** Phone bottom bar: text-only tabs, purple indicator over the selected one. */
+@Composable
+private fun PhoneNavBar(current: Tab, onSelect: (Tab) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Ink.bg),
+    ) {
+        Tab.entries.forEach { t ->
+            val selected = t == current
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onSelect(t) }
+                    .padding(top = 0.dp, bottom = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier
+                        .height(2.5.dp)
+                        .width(56.dp)
+                        .background(
+                            if (selected) Ink.accent else Color.Transparent,
+                            RoundedCornerShape(2.dp),
+                        ),
+                )
+                Spacer(Modifier.height(7.dp))
+                Text(
+                    t.label,
+                    color = if (selected) Ink.text else Ink.text2,
+                    fontSize = 12.5.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun JDividerVertical() {
+    Box(
+        Modifier
+            .width(1.dp)
+            .fillMaxHeight()
+            .background(Ink.divider),
+    )
+}
+
+/** Tablet side rail: text-only tabs, purple pill on the selected one. */
+@Composable
+private fun NavRail(current: Tab, onSelect: (Tab) -> Unit) {
+    Column(
+        Modifier
+            .width(104.dp)
+            .fillMaxHeight()
+            .background(Ink.bg)
+            .padding(vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Tab.entries.forEach { t ->
+            val selected = t == current
+            Text(
+                t.label,
+                color = if (selected) Ink.text else Ink.text2,
+                fontSize = 13.5.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (selected) Ink.accent.copy(alpha = 0.18f) else Color.Transparent)
+                    .clickable { onSelect(t) }
+                    .padding(horizontal = 20.dp, vertical = 11.dp),
+            )
+        }
+    }
+}
