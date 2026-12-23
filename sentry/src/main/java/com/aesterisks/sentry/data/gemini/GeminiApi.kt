@@ -87,7 +87,7 @@ object GeminiApi {
                     post(model, apiKey, payload(noThinking), minOf(left, attemptTimeoutMs))
                 } catch (e: CancellationException) {
                     withContext(NonCancellable) {
-                        record(platform, sender, model, attempt, Outcome.CANCELLED, 0, "newer message arrived")
+                        record(platform, sender, model, attempt, Outcome.CANCELLED, 0, "no longer needed")
                     }
                     throw e
                 } catch (e: IOException) {

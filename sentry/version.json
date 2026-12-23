@@ -15,6 +15,7 @@
     "New Stats: today's AI replies, API requests, fallbacks, failures, flagged and skipped messages, and a live quota countdown",
     "New daily report notification at a time you choose, with every record and flagged messages you can mark as reviewed",
     "Quota limits are shown only when they are known, and a model is not used again until the reset once its daily limit is reached",
+    "Messages that Android 15 or newer hides from Sentry because they may contain a code are now listed as skipped",
     "Message records are encrypted on your phone, left out of phone backups, and deleted after 30 days unless you change it"
   ],
   "is_critical": false
