@@ -1,0 +1,72 @@
+Performing Streamed Install
+Success
+ Performing Streamed Install
+Success
+ Performing Streamed Install
+Success
+
+Performing Streamed Install
+Success
+
+PASS legacy totals 
+PASS old message queue removed 
+PASS today starts at zero 
+PASS nothing answered from before switch-on 
+PASS two chats, one reply each 
+PASS chats never mix 
+PASS quick texts get one reply 
+PASS one request with all texts 
+PASS memory used 
+PASS several texts in one notification 
+PASS repost gets no reply 
+PASS exact exclude 
+PASS excluded text not sent to AI 
+PASS personal question shielded 
+PASS bhai gets AI 
+PASS otp no reply 
+PASS otp and personal never sent to AI 
+PASS opening the chat stops the reply 
+FAIL chat stays paused 
+PASS own reply pauses chat 
+PASS instagram answered in instagram 
+PASS whatsapp never opened 
+PASS undirected group ignored 
+PASS mention answered 
+PASS private chat not used in group 
+PASS excluded person ignored in group 
+PASS restart: no duplicate replies 
+PASS restart: missed message answered 
+FAIL stops using a model after its daily limit []
+FAIL limit learned []
+PASS fallback when Gemini is down 
+{'ai_reply': 11, 'api_request': 14, 'auto_sent': 11, 'fallback_reply': 1, 'flagged': 1, 'safety_reply': 1, 'skipped': 1}
+PASS events match reality 
+PASS every request recorded 
+PASS all-time total grew 
+PASS text is encrypted 
+PASS one report 
+PASS no duplicate report 
+PASS alarm set 
+FAIL notification opens report ['Sentry', 'New chat', 'History', 'What do you need?', 'Draft a polite reply', 'Summarise today’s replies', 'Write a busy message', 'Message Sentry…', 'Send', 'Chat', 'Replies', 'Voice', 'Stats']
+FAIL tap Stats 
+['Wed, Dec 23', 'Gmail', 'Photos', 'YouTube', 'Phone', 'Messages', 'Chrome', 'Sentry']
+['Calendar', 'Camera', 'Chrome', 'Clock', 'Contacts', 'Drive', 'Files', 'Gmail', 'Google', 'Maps', 'Messages', 'Phone', 'Photos', 'Safety', 'Sentry', 'Settings', 'TMoble', 'YouTube', 'YT Music', 'YouTube', 'Settings', 'Photos', 'Gmail', 'Search web and more']
+FAIL tap Today 
+FAIL tap Mark reviewed 
+FAIL tap Report, quota and records 
+FAIL tap Time 
+FAIL tap Cancel 
+FAIL tap Replies 
+FAIL tap Who gets replies 
+FAIL tap Cooldown and quiet hours 
+PASS works after reboot without opening the app 
+PASS alarm back after reboot 
+PASS no crash 
+--------- beginning of main
+12-23 08:58:00.957   369   369 D AndroidRuntime: >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+12-23 08:58:01.034   369   369 I AndroidRuntime: Using default boot image
+12-23 08:58:01.034   369   369 I AndroidRuntime: Leaving lock profiling enabled
+12-23 08:58:11.614   829   829 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-23 08:58:40.870  1503  1503 I SentryNotifListener: connected
+
+FAILED ['chat stays paused', 'stops using a model after its daily limit', 'limit learned', 'notification opens report', 'tap Stats', 'tap Today', 'tap Mark reviewed', 'tap Report, quota and records', 'tap Time', 'tap Cancel', 'tap Replies', 'tap Who gets replies', 'tap Cooldown and quiet hours']
