@@ -1,0 +1,15 @@
+{
+  "version_code": 7,
+  "version_name": "1.5.0",
+  "min_supported_version_code": 1,
+  "release_notes": "The first public stable release of Sentry, an AI auto-reply, chat and voice assistant for Android.",
+  "changelog": [
+    "Full UI redesign: near-black theme with Manrope type, flat rows and thin dividers",
+    "Replies tab: big On/Off status, Pause/Resume, plain setting rows, setup warning only when something is missing",
+    "Chat tab: starter prompts, rounded input with Send, key hint only when no API key is set",
+    "Voice tab: original particle orb animation with Start call, Mute and red End call",
+    "Stats tab: one big number with clearer labels — the old clipped Manage button is a proper row now",
+    "Text-only navigation with a purple indicator on the selected tab; tablet side rail and two-pane Replies settings"
+  ],
+  "is_critical": false
+}
