@@ -75,7 +75,6 @@ cmd('Old','sent while off'); time.sleep(2)
 prefs(auto_reply_enabled=True,enabled_at=int(time.time()*1000)); start(); time.sleep(3)
 check('nothing answered from before switch-on',not replies(),replies())
 
-if os.path.exists('focus'): exec(open('focus.py').read())
 n=len(replies()); q=len(prompts())
 cmd('Amit','Hello from amit'); cmd('Neha','neha asks about class'); time.sleep(8)
 check('two chats, one reply each',len(to('Amit',n))==1 and len(to('Neha',n))==1,replies()[n:])
@@ -176,7 +175,8 @@ mode('badkey'); cmd('Kia','what is wrong with the key?'); check('key alert',wait
 mode('gone'); cmd('Kia','are all the models gone?'); check('models alert',wait(lambda:note(47),15)); adb('cmd statusbar expand-notifications'); time.sleep(2); shot('alerts'); tap('Gemini models are not available'); time.sleep(2); check('alert opens the right screen',has('PROVIDER') or has('MODELS'),visible()); adb('cmd statusbar collapse'); back(); mode(''); adb(f'am force-stop {P}'); start(); cmd('Kia','and are the models back?'); check('models alert clears',wait(lambda:not note(47),15))
 L=f'{P}/{P}.data.automation.SentryNotificationListener'
 adb(f'cmd notification disallow_listener {L}'); check('access alert',wait(lambda:note(46),40)); adb(f'cmd notification allow_listener {L}'); check('access alert clears',wait(lambda:not note(46),40)); n=len(replies()); cmd('Kia','does it work again now?'); check('replies after access is back',wait(lambda:len(to('Kia',n))==1,12))
-adb(f'pm disable {L}'); time.sleep(12); adb(f'pm enable {L}'); time.sleep(30); n=len(replies()); cmd('Kia','are you connected again?'); check('reconnects',wait(lambda:len(to('Kia',n))==1,60),replies()[n:])
+def bound(): return 'NotificationListener} (user 0): android.service' in '\n'.join(l for l in adb('dumpsys notification').splitlines() if 'SentryNotificationListener}' in l)
+check('connected before the cut',bound()); adb(f'am broadcast -n {P}/.data.boot.SentryBootReceiver --ez unbind true'); time.sleep(3); check('really disconnected',not bound()); t0=time.time(); n=len(replies()); cmd('Kia','are you connected again?'); check('reconnects and answers what came in meanwhile',wait(lambda:len(to('Kia',n))==1,60),replies()[n:]); print('reconnected after',round(time.time()-t0)); print(sh('adb logcat -d -s SentryGuard SentryNotifListener')[-800:])
 mode('dailyall'); n=len(replies()); cmd('Kia','is the quota finished?'); check('quota alert',wait(lambda:note(48),15)); check('fallback at quota',wait(lambda:len(to('Kia',n))==1,8)); adb('cmd statusbar expand-notifications'); time.sleep(2); shot('quota'); adb('cmd statusbar collapse'); mode('')
 # voice: the real Google server refuses the fake key
 start(); tap('Voice'); shot('voice'); tap('Start call'); time.sleep(12); v=visible(); shot('voiceerror'); print(v); check('voice shows a rejected key',any('API Key' in x or 'API key' in x for x in v) and 'Start call' in v,v)

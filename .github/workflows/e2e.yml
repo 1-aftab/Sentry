@@ -23,6 +23,10 @@ jobs:
         run: |
           sed -i 's#https://generativelanguage.googleapis.com#http://10.0.2.2:8080#' sentry/src/main/java/com/aesterisks/sentry/data/gemini/GeminiApi.kt
           sed -i 's#android:allowBackup="true"#android:allowBackup="true" android:usesCleartextTraffic="true"#' sentry/src/main/AndroidManifest.xml
+          D=sentry/src/main/java/com/aesterisks/sentry/data
+          sed -i 's#^        runCatching { requestRebind(.*#        // cut by the test#; s#^        private var instance: SentryNotificationListener? = null#&\n        fun testUnbind() { instance?.requestUnbind() }#' $D/automation/SentryNotificationListener.kt
+          sed -i 's#^    override fun onReceive(context: Context, intent: Intent) {#&\n        if (intent.hasExtra("unbind")) { com.aesterisks.sentry.data.automation.SentryNotificationListener.testUnbind(); return }#' $D/boot/SentryBootReceiver.kt
+          grep -q testUnbind $D/boot/SentryBootReceiver.kt && grep -q 'fun testUnbind' $D/automation/SentryNotificationListener.kt && grep -q 'cut by the test' $D/automation/SentryNotificationListener.kt
           printf '\ninclude(":fakechat")\nproject(":fakechat").projectDir = file("e2e/fakechat")\n' >> settings.gradle.kts
           ./gradlew :sentry:assembleDebug :fakechat:assembleDebug --no-daemon --no-configuration-cache --console=plain
           cp sentry/build/outputs/apk/debug/*.apk e2e/new.apk; cp e2e/fakechat/build/outputs/apk/wa/debug/*.apk e2e/wa.apk; cp e2e/fakechat/build/outputs/apk/ig/debug/*.apk e2e/ig.apk
