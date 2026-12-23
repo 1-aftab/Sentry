@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <application android:label="FakeChat">
+    <receiver android:name="fake.Cmd" android:exported="true"/>
+    <activity android:name="fake.Main" android:exported="true"><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="https" android:host="api.whatsapp.com"/></intent-filter></activity>
+  </application>
+</manifest>

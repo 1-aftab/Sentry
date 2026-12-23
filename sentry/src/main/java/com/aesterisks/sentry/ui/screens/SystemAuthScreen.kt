@@ -225,8 +225,8 @@ private fun buildItems(
         AuthItem(
             id = "post_notifications",
             title = "App notifications",
-            why = "Shows approval prompts and the status notification.",
-            feature = "Approval queue, background status",
+            why = "Shows the daily report and the status notification.",
+            feature = "Daily report, background status",
             required = true,
             state = if (notifOn) AuthState.GRANTED else AuthState.NOT_GRANTED,
             actionLabel = if (notifOn) "Open settings" else "Enable",
@@ -282,8 +282,8 @@ private fun buildItems(
         AuthItem(
             id = "contacts",
             title = "Contacts",
-            why = "Saved-contact matching and contact import.",
-            feature = "Allowlist / exclude import",
+            why = "Lets you pick people for the exclude list.",
+            feature = "Exclude list import",
             required = false,
             state = if (contactsGranted) AuthState.GRANTED else AuthState.NOT_GRANTED,
             actionLabel = if (contactsGranted) "Open settings" else "Grant",

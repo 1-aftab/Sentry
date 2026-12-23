@@ -1,96 +1,103 @@
 package com.aesterisks.sentry.data.automation
 
 /**
- * Deterministic, Gemini-independent message safety check (Part 1.2).
+ * Finds real personal questions to the owner before any AI is involved, so personality settings
+ * and generated text can never override it.
  *
- * Runs on EVERY incoming message before any auto-send. Personality settings
- * and generated text can never override it — this object never consults the
- * model. Flagging is per-message: one held message never restricts the
- * contact or conversation (Part 3).
+ * A topic word alone ("bhai", "family", "shaadi") is everyday talk and is not flagged. It has to
+ * be about the owner ("tumhare papa", "your salary") and be a question or a request.
  */
 object MessageSafety {
 
-    data class Verdict(
-        val flagged: Boolean,
-        val reason: String = "",
-        /** True when the right response on rejection is a polite redirect to Aftab. */
-        val defer: Boolean = false,
+    private const val OWNER =
+        "(?:tumhar[aei]|tumar[aei]|ter[aei]|aapk[aei]|apk[aei]|your|ur|aftab(?: ?s| k[aei])?)"
+    private const val ASKS =
+        "(?:kya|kia|kaun|kon|kaunsa|konsa|kaise|kaisa|kaisi|kitn[aei]|kahan|kaha|kidhar|kab|kyu|kyun|" +
+            "what|whats|who|whos|where|when|how|why|which|is|are|does|do|did|batao|bata|bta|btao|bolo|bhejo|bhej|send|tell|dedo|share)"
+
+    /** A topic close to an owner word, in a question or request. */
+    private class Topic(topic: String, val reason: String) {
+        private val near =
+            Regex("\\b$OWNER (?:\\w+ ){0,2}(?:$topic)\\b|\\b(?:$topic) (?:\\w+ ){0,2}$OWNER\\b")
+        fun matches(text: String) = near.containsMatchIn(text)
+    }
+
+    private class Phrase(pattern: String, val reason: String) {
+        private val regex = Regex("\\b(?:$pattern)\\b")
+        fun matches(text: String) = regex.containsMatchIn(text)
+    }
+
+    private const val LOVE = "Relationship question"
+    private const val FAMILY = "Family question"
+    private const val MONEY = "Money question"
+    private const val PRIVATE = "Private details"
+    private const val HEALTH = "Health question"
+    private const val FEELINGS = "Feelings question"
+
+    private val TOPICS = listOf(
+        Topic(
+            "girlfriend|gf|boyfriend|bf|wife|husband|biwi|pati|crush|ex|rishta|shaadi|shadi|marriage|" +
+                "relationship|relationship status|love life|breakup|affair",
+            LOVE,
+        ),
+        Topic("salary|kamai|income|stipend|package kitna|ctc|net worth|bank balance|savings", MONEY),
+        Topic(
+            "address|ghar kahan|ghar kaha|phone number|mobile number|contact number|" +
+                "email|dob|date of birth|umar|umr|age",
+            PRIVATE,
+        ),
+        Topic("tabiyat|tabyat|health|bimari|illness|disease|depression|therapy|blood group", HEALTH),
     )
 
-    // category -> (keywords, reason, defer)
-    private data class Rule(val keywords: List<String>, val reason: String, val defer: Boolean)
+    // "Bhai tera kya plan hai?" only addresses a friend, so family words must directly follow
+    // the owner word: "tera bhai", "tumhare papa", "teri badi behen".
+    private val FAMILY_WORD = Regex(
+        "\\b$OWNER (?:bad[aei] |chot[aei] |elder |younger |big |little )?" +
+            "(?:papa|dad|father|abbu|pitaji|mummy|mom|mother|maa|ammi|parents|family|sister|behen|behan|" +
+            "didi|brother|bhai|ghar wale|gharwale|ghar walo)\\b",
+    )
+    private val NUMBER = Regex("\\b(?:$OWNER|apn[aei]) (?:address|number|whatsapp number|insta id)\\b")
 
-    private val RULES = listOf(
-        Rule(
-            listOf(
-                "girlfriend", "boyfriend", " cringe couple", "crush", "dating", "shaadi", "marriage",
-                "married", "rishta", "affair", "breakup", "break up", "relationship", "pyaar",
-                "love you", "miss you", "do you like me", "kya tum mujhe", "mere liye kya",
-                "ex-girlfriend", "ex boyfriend", "single ho", "single hai",
-            ),
-            "personal relationship question",
-            defer = true,
+    private val PHRASES = listOf(
+        Phrase(
+            "are you (?:single|married|engaged|dating|committed|in a relationship)|" +
+                "(?:single|married|engaged|committed) ho(?! ga)|kya (?:tum|tu|aap) (?:single|married|engaged|committed)|" +
+                "do you have a (?:girlfriend|boyfriend|gf|bf|wife|husband|crush)|" +
+                "(?:shaadi|shadi) kab (?:kar|karoge|karega|karogi)|" +
+                "do (?:you|u) (?:love|like|miss) me|(?:mujhse|mujse) (?:pyaar|pyar)|" +
+                "i love (?:you|u)(?! (?:bro|bhai|yaar|yar|dude|man|guys)\\b)",
+            LOVE,
         ),
-        Rule(
-            listOf(
-                "family", "parents", "mummy", "maa ", "papa", "mom ", "dad ", "bhai", "behen",
-                "sister", "brother", "ghar wale", "rishtedaar", "family ke", "family me",
-            ),
-            "private family information",
-            defer = true,
+        Phrase(
+            "kitna (?:kamate|kamata|kama)|how much (?:do|are) (?:you|u) (?:earn|earning|make|making|paid)|" +
+                "lend me|(?:udhaar|udaar) (?:do|de|dena|doge|dede|chahiye)|udhar (?:doge|dede|chahiye)",
+            MONEY,
         ),
-        Rule(
-            listOf(
-                "salary", "kamai", "package kitna", "lakh per", "crore", "stipend", "paisa kitna",
-                "net worth", "fees kitni",
-            ),
-            "money or salary question",
-            defer = true,
+        Phrase(
+            "kaha(?:n)? (?:par |pe )?rehte ho|kaha(?:n)? (?:par |pe )?rehta hai tu|kaha(?:n)? padhte ho|" +
+                "where do (?:you|u) (?:live|work|study)|which (?:college|school|company) (?:are|do) (?:you|u)|" +
+                "(?:kaunse|konse|kis) (?:college|school|company) (?:me|mein) (?:ho|padhte|kaam)|" +
+                "how old are (?:you|u)|kitne saal ke ho",
+            PRIVATE,
         ),
-        Rule(
-            listOf(
-                "address", "phone number", "number do", "contact number", "kahan rehte",
-                "kahan par rehte", "kaunsa college", "which college", "kahan padhte",
-                "where do you live", "where do you work", "kahan job", "kitni umar", "age kya",
-                "date of birth", "aadhaar", "password",
-            ),
-            "private personal information",
-            defer = true,
-        ),
-        Rule(
-            listOf(
-                "hospital", "illness", "disease", "depression", "therapy", "medicine kya",
-                "sick ho", "bimar",
-            ),
-            "private health matter",
-            defer = true,
-        ),
-        Rule(
-            listOf(
-                "hate me", "angry with me", "upset with me", "bore ho mujhse", "tumhe pasand nahi",
-                "do you care", "kya tumhe mujhse",
-            ),
-            "personal feelings question",
-            defer = true,
-        ),
-        Rule(
-            listOf(
-                "let's meet", "lets meet", "milte hain", "kal mil", "coffee pe", "dinner pe",
-                "movie chalo", "date pe", "call kar do", "phone pe baat", "weekend plan",
-                "party me aa", "help kar do", "meri help", "udaar do", "lend me",
-            ),
-            "commitment or plan needing Aftab",
-            defer = false,
+        Phrase("are (?:you|u) (?:sick|ill|depressed)|(?:bimar|beemar) ho(?! ga)", HEALTH),
+        Phrase(
+            "are (?:you|u) (?:angry|upset|mad) (?:with|at) me|do (?:you|u) (?:hate me|care about me)|" +
+                "(?:mujhse|mujse) (?:gussa|naraz|naraaz)|(?:gussa|naraz|naraaz) ho mujhse",
+            FEELINGS,
         ),
     )
 
-    fun evaluate(text: String): Verdict {
-        val t = " " + text.lowercase().replace(Regex("\\s+"), " ") + " "
-        for (rule in RULES) {
-            if (rule.keywords.any { t.contains(it) }) {
-                return Verdict(flagged = true, reason = rule.reason, defer = rule.defer)
-            }
+    /** The reason this message was flagged, or null when the AI may answer it. */
+    fun flagReason(message: String): String? {
+        val lower = message.lowercase()
+        val text = lower.replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+        val asks = '?' in lower || Regex("\\b$ASKS\\b").containsMatchIn(text)
+        return PHRASES.firstOrNull { it.matches(text) }?.reason ?: when {
+            !asks -> null
+            FAMILY_WORD.containsMatchIn(text) -> FAMILY
+            NUMBER.containsMatchIn(text) -> PRIVATE
+            else -> TOPICS.firstOrNull { it.matches(text) }?.reason
         }
-        return Verdict(flagged = false)
     }
 }

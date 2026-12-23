@@ -1,6 +1,6 @@
 name: Build check
 
-# Confirms that a pull request compiles before it is merged. Publishes and stores nothing.
+# Confirms that a pull request compiles and passes its tests before it is merged. Publishes and stores nothing.
 on:
   pull_request:
     branches: [main]
@@ -20,4 +20,4 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/wrapper-validation@v6
-      - run: ./gradlew :sentry:assembleRelease --no-daemon --no-configuration-cache --console=plain
+      - run: ./gradlew :sentry:testDebugUnitTest :sentry:assembleRelease --no-daemon --no-configuration-cache --console=plain

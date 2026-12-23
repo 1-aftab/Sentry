@@ -25,7 +25,7 @@ fun AutoReplySettingsScreen() {
             NavRow(
                 icon = Icons.Outlined.Contacts,
                 title = "Who Gets Replies",
-                subtitle = "Auto-send, allowlist, exclude, VIP",
+                subtitle = "Exclude list and VIPs",
                 onClick = { SentryNav.open(SubScreen.WhoGetsReplies) },
             )
             JDivider()
@@ -46,7 +46,7 @@ fun AutoReplySettingsScreen() {
             NavRow(
                 icon = Icons.Outlined.Schedule,
                 title = "Schedules & Cooldown",
-                subtitle = "Pacing and quiet hours",
+                subtitle = "Pacing, pause and quiet hours",
                 onClick = { SentryNav.open(SubScreen.SchedulesCooldown) },
             )
             JDivider()

@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.BorderStroke
+import com.aesterisks.sentry.data.automation.SentryAutoReplyHelper
 import com.aesterisks.sentry.data.automation.SentryAutoReplyManager
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.theme.Ink
@@ -52,7 +53,7 @@ fun AutoReplyScreen() {
     val listenerConnected by SentryAutoReplyManager.listenerConnected.collectAsState()
     val appsRaw by SentryPreferences.appsEnabled.state.collectAsState()
     val cooldownSecs by SentryPreferences.cooldownSecs.state.collectAsState()
-    val onlyAllowed by SentryPreferences.onlyAllowedContacts.state.collectAsState()
+    val excludedRaw by SentryPreferences.excludedContacts.state.collectAsState()
     val aiDraft by SentryPreferences.aiDraft.state.collectAsState()
     val scheduleEnabled by SentryPreferences.scheduleEnabled.state.collectAsState()
     val lastAi by SentryAutoReplyManager.lastAiStatus.collectAsState()
@@ -113,7 +114,7 @@ fun AutoReplyScreen() {
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            if (enabled) "Listening to WhatsApp" else "Paused — nothing will be sent",
+            if (enabled) if (appNames.isEmpty()) "No apps selected" else "Listening to ${appNames.joinToString(", ")}" else "Paused — nothing will be sent",
             color = Ink.text2,
             fontSize = 14.5.sp,
         )
@@ -128,7 +129,7 @@ fun AutoReplyScreen() {
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier
                 .background(Ink.fill, RoundedCornerShape(999.dp))
-                .clickable { SentryPreferences.autoReplyEnabled.set(!enabled) }
+                .clickable { SentryPreferences.setAutoReply(!enabled) }
                 .padding(horizontal = 26.dp, vertical = 12.dp),
         )
 
@@ -138,7 +139,9 @@ fun AutoReplyScreen() {
         // plain setting rows
         PlainRow(
             title = "Who gets replies",
-            value = if (onlyAllowed) "Allowlist" else "Everyone",
+            value = SentryAutoReplyHelper.parseContacts(excludedRaw).size.let {
+                if (it == 0) "Everyone" else "Everyone except $it"
+            },
             onClick = { SentryNav.open(SubScreen.WhoGetsReplies) },
         )
         JDivider()

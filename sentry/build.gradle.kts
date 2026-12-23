@@ -17,6 +17,7 @@ plugins {
   // the same plugin set :app uses (there is no separate kotlin-android entry in the catalog).
   alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.compose.compiler)
+  alias(libs.plugins.ksp)
 }
 
 android {
@@ -84,6 +85,11 @@ kotlin {
     jvmToolchain(21)
 }
 
+ksp {
+    // Kept in Git so a later version can migrate the database without losing records.
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)
@@ -101,4 +107,12 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     implementation(libs.okhttp)
+
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+
+    testImplementation(libs.junit)
+    // Android's own org.json is only a stub in unit tests.
+    testImplementation(libs.org.json)
 }

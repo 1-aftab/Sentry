@@ -15,12 +15,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aesterisks.sentry.BuildConfig
+import com.aesterisks.sentry.data.activity.ActivityLog
+import com.aesterisks.sentry.data.activity.DayStats
+import com.aesterisks.sentry.data.activity.QuotaClock
+import com.aesterisks.sentry.data.activity.QuotaLimit
+import com.aesterisks.sentry.data.activity.TotalName
 import com.aesterisks.sentry.data.automation.SentryAutoReplyManager
+import com.aesterisks.sentry.data.gemini.GeminiApi
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.theme.Ink
 import com.aesterisks.sentry.ui.components.JDivider
@@ -30,25 +39,19 @@ import com.aesterisks.sentry.ui.components.SectionLabel
 import com.aesterisks.sentry.ui.nav.SentryNav
 import com.aesterisks.sentry.ui.nav.SubScreen
 
-/**
- * Stats tab: one large number (today's AI replies), simple rows beneath it,
- * and an all-time block. The old "Manage" pill lived in a Row next to a
- * heightless hint and got clipped on phones — it is a full row now.
- */
+/** Stats tab: today's quota day, Gemini quota, all-time WhatsApp totals and recent days. */
 @Composable
 fun DashboardScreen() {
-    val listenerEnabled = SentryAutoReplyManager.isNotificationListenerEnabled(
-        androidx.compose.ui.platform.LocalContext.current,
-    )
+    val now by rememberNow()
+    val today = QuotaClock.dayKey(now)
+    val stats by remember(today) { ActivityLog.watchDay(today) }.collectAsState(DayStats())
+    val totals by remember { ActivityLog.dao.watchTotals() }.collectAsState(emptyList())
+    val days by remember { ActivityLog.watchDays() }.collectAsState(emptyList())
     val listenerConnected by SentryAutoReplyManager.listenerConnected.collectAsState()
     val autoReply by SentryPreferences.autoReplyEnabled.state.collectAsState()
-    val quotaAiOk by SentryPreferences.quotaAiOk.state.collectAsState()
-    val quotaAiFail by SentryPreferences.quotaAiFail.state.collectAsState()
-    val quotaFallback by SentryPreferences.quotaFallback.state.collectAsState()
-    val statSent by SentryPreferences.statSent.state.collectAsState()
-    val statHeld by SentryPreferences.statHeld.state.collectAsState()
-    val statIgnored by SentryPreferences.statIgnored.state.collectAsState()
-    val statBlocked by SentryPreferences.statBlocked.state.collectAsState()
+    val listenerEnabled = SentryAutoReplyManager.isNotificationListenerEnabled(LocalContext.current)
+    val reset = QuotaClock.nextReset(now)
+    fun total(name: String) = (totals.firstOrNull { it.name == name }?.value ?: 0L).toString()
 
     Column(
         modifier = Modifier
@@ -56,7 +59,6 @@ fun DashboardScreen() {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
-        // header
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -74,55 +76,64 @@ fun DashboardScreen() {
         }
 
         Spacer(Modifier.height(26.dp))
-
-        // the one large number
-        Text(
-            quotaAiOk.toString(),
-            color = Ink.text,
-            fontSize = 58.sp,
-            fontWeight = FontWeight.Bold,
-        )
+        Text(stats.aiReplies.toString(), color = Ink.text, fontSize = 58.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(2.dp))
-        Text("AI replies sent today", color = Ink.text, fontSize = 15.5.sp)
+        Text("AI replies today", color = Ink.text, fontSize = 15.5.sp)
         Text(
-            "chat, voice and WhatsApp — resets with Gemini's daily free quota (~1:30 PM IST)",
+            stats.aiRepliesByPlatform.entries.sortedByDescending { it.value }
+                .joinToString(" · ") { "${it.key} ${it.value}" }
+                .ifEmpty { "Messaging apps and Chat" },
             color = Ink.text2,
             fontSize = 12.5.sp,
         )
 
         Spacer(Modifier.height(24.dp))
         JDivider()
+        DayRows(stats)
 
-        PlainRow("Failed attempts", quotaAiFail.toString(),
-            valueColor = if (quotaAiFail > 0) Ink.warning else Ink.text2)
+        Spacer(Modifier.height(18.dp))
+        SectionLabel("GEMINI QUOTA")
+        PlainRow("Resets in", countdown(reset - now), valueColor = Ink.text)
+        JHint("Daily quota resets at ${clockTime(reset)} your time (midnight Pacific).")
+        Spacer(Modifier.height(10.dp))
         JDivider()
-        PlainRow("Fallback replies", quotaFallback.toString())
+        QuotaRows(today)
 
         Spacer(Modifier.height(18.dp))
         SectionLabel("ALL TIME — WHATSAPP")
-        PlainRow("Auto-sent", statSent.toString(), valueColor = Ink.text)
+        PlainRow("Auto-sent", total(TotalName.WA_AUTO_SENT), valueColor = Ink.text)
         JDivider()
-        PlainRow("Safety shielded", statHeld.toString(), valueColor = Ink.text)
+        PlainRow("Safety shielded", total(TotalName.WA_SAFETY), valueColor = Ink.text)
         JDivider()
-        PlainRow(
-            "Ignored or skipped",
-            (statIgnored + statBlocked).toString(),
-            valueColor = Ink.text,
-        )
+        PlainRow("Skipped", total(TotalName.WA_SKIPPED), valueColor = Ink.text)
 
-        Spacer(Modifier.height(10.dp))
-        JHint(
-            "The big number counts every AI reply today across chat, voice and WhatsApp " +
-                "(resets with the Gemini quota day). Auto-sent counts WhatsApp replies since install.",
-        )
-
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(18.dp))
+        SectionLabel("DAILY ACTIVITY")
+        val recent = days.take(5)
+        if (recent.isEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            JHint("Nothing recorded yet. Counting started with version 1.6.0.")
+            Spacer(Modifier.height(8.dp))
+        }
+        recent.forEach { (day, s) ->
+            PlainRow(if (day == today) "Today" else dayTitle(day), dayValue(s)) {
+                SentryNav.open(SubScreen.ActivityDay(day, report = false))
+            }
+            JDivider()
+        }
+        if (days.size > recent.size) {
+            PlainRow("All days", days.size.toString()) { SentryNav.open(SubScreen.ActivityHistory) }
+            JDivider()
+        }
+        PlainRow("Last daily report") {
+            SentryNav.open(SubScreen.ActivityDay(QuotaClock.lastCompletedDay(now), report = true))
+        }
         JDivider()
-        PlainRow(
-            title = "Gemini API key",
-            value = "Manage",
-            onClick = { SentryNav.open(SubScreen.AiPersonality) },
-        )
+        PlainRow("Report, quota and records", "Manage") { SentryNav.open(SubScreen.ActivitySettings) }
+
+        Spacer(Modifier.height(18.dp))
+        SectionLabel("STATUS")
+        PlainRow("Gemini API key", "Manage") { SentryNav.open(SubScreen.AiPersonality) }
         JDivider()
         PlainRow(
             title = "Notification listener",
@@ -144,11 +155,78 @@ fun DashboardScreen() {
             valueColor = if (autoReply) Ink.success else Ink.text2,
         )
         JDivider()
-        PlainRow(
-            title = "Sentry",
-            value = "v${com.aesterisks.sentry.BuildConfig.VERSION_NAME}",
-        )
-
+        PlainRow(title = "Sentry", value = "v${BuildConfig.VERSION_NAME}")
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+internal fun dayValue(s: DayStats) = "${s.aiReplies} AI · ${s.apiRequests} API"
+
+/** The counts shown for a day, on the Stats tab and in the daily report. */
+@Composable
+internal fun DayRows(s: DayStats) {
+    PlainRow("API requests used", s.apiRequests.toString(), valueColor = Ink.text)
+    JDivider()
+    PlainRow("Fallback replies", s.fallbackReplies.toString())
+    JDivider()
+    PlainRow(
+        "Failed API attempts", s.failedAttempts.toString(),
+        valueColor = if (s.failedAttempts > 0) Ink.warning else Ink.text2,
+    )
+    JDivider()
+    PlainRow(
+        "Flagged messages", s.flagged.toString(),
+        valueColor = if (s.flagged > 0) Ink.warning else Ink.text2,
+    )
+    JDivider()
+    PlainRow("Skipped messages", s.skipped.toString())
+    if (s.safetyBlocked > 0) {
+        JDivider()
+        PlainRow("Sensitive, no reply sent", s.safetyBlocked.toString())
+    }
+    if (s.sendFailed > 0) {
+        JDivider()
+        PlainRow("Replies not sent", s.sendFailed.toString(), valueColor = Ink.danger)
+    }
+    if (s.voiceCalls > 0) {
+        JDivider()
+        PlainRow("Voice calls", s.voiceCalls.toString())
+    }
+}
+
+/** Requests per model, with a limit only when Google or the user has given one. */
+@Composable
+private fun QuotaRows(today: String) {
+    val apiKey by SentryPreferences.liveApiKey.state.collectAsState()
+    val limits by remember(apiKey) { ActivityLog.dao.watchLimits(ActivityLog.keyTag(apiKey)) }
+        .collectAsState(emptyList())
+    val used by remember(today) { ActivityLog.dao.watchRequestsByModel(today) }.collectAsState(emptyList())
+
+    val models = GeminiApi.MODELS.filter { m -> used.any { it.model == m } || limits.any { it.model == m } }
+    models.forEach { model ->
+        val limit = limits.firstOrNull { it.model == model }
+        val count = used.firstOrNull { it.model == model }?.count ?: 0
+        PlainRow(
+            model.removePrefix("gemini-"), quotaText(count, limit, today),
+            valueColor = if (limit?.exhaustedDay == today) Ink.warning else Ink.text2,
+        )
+        JDivider()
+    }
+    Spacer(Modifier.height(8.dp))
+    JHint(
+        if (limits.any { it.dailyLimit != null }) {
+            "Remaining is an estimate. Other apps using the same Google project share this quota."
+        } else {
+            "Quota limit unknown. Google only reports it once a limit is reached. You can enter yours under Manage."
+        },
+    )
+}
+
+private fun quotaText(used: Int, limit: QuotaLimit?, today: String): String {
+    val max = limit?.dailyLimit
+    return when {
+        limit?.exhaustedDay == today -> if (max != null) "$used used · limit $max reached" else "$used used · limit reached"
+        max != null -> "$used of $max · about ${(max - used).coerceAtLeast(0)} left"
+        else -> "$used used · limit unknown"
     }
 }

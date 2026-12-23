@@ -3,93 +3,36 @@ package com.aesterisks.sentry.data.automation
 import java.util.Locale
 
 /**
- * Pure-Kotlin decision engine, notification content classifier, safety filter,
- * and contextual fallback draft generator for #18 WhatsApp Notification Auto-Reply.
- *
- * Kept free of Android framework imports so all classification, anti-loop cooldown,
- * sensitive-message override, and contact-matching logic runs fast in unit tests.
+ * Text rules for auto-reply: names, groups, exclusions, system notices and sensitive content.
+ * Free of Android imports so it can be unit tested.
  */
 object SentryAutoReplyHelper {
 
     const val WHATSAPP_PACKAGE = "com.whatsapp"
     const val WHATSAPP_BUSINESS_PACKAGE = "com.whatsapp.w4b"
     const val DEFAULT_FALLBACK_TEMPLATE = "Abhi busy hoon, thodi der mein baat karta hoon."
-    const val DEFAULT_COOLDOWN_MS = 120_000L
-
-    enum class ReplyAction {
-        IGNORE,
-        SMART_CONFIRM,
-        DIRECT_AUTO_REPLY
-    }
-
-    data class IncomingWhatsAppMessage(
-        val id: String,
-        val notificationKey: String,
-        val packageName: String,
-        val senderName: String,
-        val cleanSenderName: String,
-        val messageText: String,
-        val isGroupChat: Boolean = false,
-        val groupName: String? = null,
-        val conversationTitle: String? = null,
-        val isSavedContact: Boolean = false,
-        val contactDirectWhitelisted: Boolean = false,
-        val hasRemoteInput: Boolean = false,
-        val timestampMs: Long = System.currentTimeMillis()
-    )
-
-    data class AutoReplyPolicyConfig(
-        val enabled: Boolean = true,
-        val directAutoReplyForSavedContacts: Boolean = false,
-        val cooldownMs: Long = DEFAULT_COOLDOWN_MS,
-        val requireRemoteInputForDirect: Boolean = true,
-        val onlyAllowedContacts: Boolean = false,
-        val allowedContacts: Set<String> = emptySet(),
-        val excludedContacts: Set<String> = emptySet()
-    )
-
-    data class AutoReplyDecision(
-        val action: ReplyAction,
-        val reason: String,
-        val isSensitive: Boolean = false
-    )
 
     private val BIDI_REGEX = Regex("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]")
     private val TRAILING_COUNT_REGEX = Regex("\\s*\\(\\d+\\s+(?:new\\s+)?messages?\\)\\s*$", RegexOption.IGNORE_CASE)
     private val AGGREGATE_SUMMARY_REGEX = Regex("^\\d+\\s+(?:new\\s+)?messages?(?:\\s+from\\s+\\d+\\s+chats?)?$", RegexOption.IGNORE_CASE)
-    private val MENTION_REGEX = Regex("""@~?\s*([+\p{L}\p{N}][\p{L}\p{N}._-]{1,28})""")
 
-    /** Extracts group `@mention` targets (e.g. `@~Roshan call me` -> ["Roshan"]). */
-    fun extractMentionTargets(messageText: String?): List<String> {
-        val raw = messageText?.trim().orEmpty()
-        if (!raw.contains('@')) return emptyList()
-        return MENTION_REGEX.findAll(raw)
-            .mapNotNull { it.groupValues.getOrNull(1)?.trim()?.takeIf { n -> n.length >= 2 } }
-            .distinct()
-            .toList()
-    }
-
-    private val SYSTEM_TEXT_PREFIXES = listOf(
-        "you:",
-        "you ",
-        "you reacted",
-        "checking for new messages",
-        "whatsapp web is currently active",
-        "backup in progress",
-        "uploading",
-        "downloading media",
-        "restoring",
-        "finished backup",
-        "ongoing voice call",
-        "ongoing video call",
-        "incoming voice call",
-        "incoming video call",
-        "missed voice call",
-        "missed video call",
-        "ringing",
-        "calling",
-        "waiting for this message",
-        "this message was deleted"
+    /**
+     * Status lines that apps show where a message would be. They must match the whole text,
+     * because people really do send "You coming?" and "Calling you later".
+     */
+    private val SYSTEM_TEXT = Regex(
+        listOf(
+            """you: .*""",
+            """(?:you )?reacted .+ to:? .+""",
+            """checking for new messages""",
+            """whatsapp web is currently active""",
+            """(?:backup in progress|finished backup|restoring \w+|uploading \w+|downloading \w+)""",
+            """(?:\d+ )?(?:ongoing|incoming|missed) (?:group )?(?:voice |video )?calls?""",
+            """(?:ringing|calling)""",
+            """waiting for this message(?:[.] this may take a while)?""",
+            """(?:this message was deleted|you deleted this message)""",
+        ).joinToString("|", "(?:", ")[.…]*"),
+        RegexOption.IGNORE_CASE,
     )
 
     private val SENSITIVE_KEYWORDS = listOf(
@@ -106,17 +49,16 @@ object SentryAutoReplyHelper {
         RegexOption.IGNORE_CASE
     )
 
-    /**
-     * Extra packages enabled from Settings (Telegram, Instagram…). Written by the manager
-     * before each evaluation; WhatsApp is always supported.
-     */
-    @Volatile
-    var extraPackages: Set<String> = emptySet()
+    fun isWhatsApp(packageName: String): Boolean =
+        packageName == WHATSAPP_PACKAGE || packageName == WHATSAPP_BUSINESS_PACKAGE
 
-    fun isWhatsAppPackage(packageName: String?): Boolean {
-        val pkg = packageName?.trim()?.lowercase(Locale.ROOT) ?: return false
-        if (pkg == WHATSAPP_PACKAGE || pkg == WHATSAPP_BUSINESS_PACKAGE) return true
-        return extraPackages.any { it.equals(pkg, ignoreCase = true) }
+    /** Name shown in Stats and the daily report. */
+    fun appName(packageName: String): String = when (packageName) {
+        WHATSAPP_PACKAGE -> "WhatsApp"
+        WHATSAPP_BUSINESS_PACKAGE -> "WhatsApp Business"
+        "org.telegram.messenger" -> "Telegram"
+        "com.instagram.android" -> "Instagram"
+        else -> packageName.substringAfterLast('.')
     }
 
     fun sanitizeText(raw: String?): String {
@@ -137,8 +79,8 @@ object SentryAutoReplyHelper {
             .trim()
     }
 
-    /** Parses a newline- or comma-separated allowlist into trimmed, non-blank, case-insensitively deduplicated entries. */
-    fun parseAllowedContacts(raw: String?): List<String> {
+    /** Parses a newline- or comma-separated list of people into trimmed, non-blank, case-insensitively deduplicated entries. */
+    fun parseContacts(raw: String?): List<String> {
         if (raw.isNullOrBlank()) return emptyList()
         val seen = LinkedHashSet<String>()
         val result = ArrayList<String>()
@@ -154,77 +96,28 @@ object SentryAutoReplyHelper {
     }
 
     /**
-     * Strict allowlist matcher.
-     * - For group chats, checks ONLY the group name so allowlisting a 1:1 contact does not
-     *   auto-reply inside unlisted groups where that person posts.
-     * - For 1:1 chats, checks sender name and clean display name.
-     * - Uses exact or word-boundary matching for names (preventing short entries like "om" from
-     *   matching "Mom") and digits-normalized matching for phone numbers.
-     * Blank entries are ignored; an empty effective allowlist always returns `false`.
+     * True when one of [names] is on the list. Names must match in full, so "Rahul" does not
+     * match "Rahul Sharma". Phone numbers match with or without the country code.
      */
-    fun matchesAllowedContacts(
-        message: IncomingWhatsAppMessage,
-        allowedContacts: Set<String>
-    ): Boolean {
-        val entries = allowedContacts.map { sanitizeText(it) }.filter { it.isNotBlank() }
-        if (entries.isEmpty()) return false
-
-        val candidates = if (message.isGroupChat) {
-            listOfNotNull(message.groupName)
-        } else {
-            listOfNotNull(message.senderName, message.cleanSenderName)
-        }.map { sanitizeText(it) }.filter { it.isNotBlank() }
-        if (candidates.isEmpty()) return false
-
-        for (entry in entries) {
-            val lowerEntry = entry.lowercase(Locale.ROOT)
-            val normEntry = normalizeSenderKey(entry)
-            val entryDigits = entry.filter { it.isDigit() }
-            val normWordRegex = if (normEntry.isNotBlank()) {
-                Regex("(?<![a-z0-9])${Regex.escape(normEntry)}(?![a-z0-9])")
-            } else null
-            val rawWordRegex = Regex("(?<![\\p{L}\\p{N}])${Regex.escape(lowerEntry)}(?![\\p{L}\\p{N}])")
-
-            for (cand in candidates) {
-                val lowerCand = cand.lowercase(Locale.ROOT)
-                val normCand = normalizeSenderKey(cand)
-                if (normEntry.isNotBlank() && normCand.isNotBlank() &&
-                    (normCand == normEntry || normWordRegex?.containsMatchIn(normCand) == true)
-                ) {
-                    return true
-                }
-                if (lowerCand == lowerEntry || rawWordRegex.containsMatchIn(lowerCand)) {
-                    return true
-                }
-                if (entryDigits.length >= 7) {
-                    val candDigits = cand.filter { it.isDigit() }
-                    if (candDigits.length >= 7 && (
-                            candDigits == entryDigits ||
-                                candDigits.endsWith(entryDigits) ||
-                                entryDigits.endsWith(candDigits) ||
-                                (entryDigits.length >= 10 && candDigits.length >= 10 &&
-                                    entryDigits.takeLast(10) == candDigits.takeLast(10))
-                            )
-                    ) {
-                        return true
-                    }
-                }
-            }
-        }
-        return false
+    fun isListed(list: List<String>, vararg names: String?): Boolean = names.any { name ->
+        val cleaned = cleanSenderDisplay(name)
+        cleaned.isNotEmpty() && list.any { sameContact(it, cleaned) }
     }
 
-    /**
-     * Detects raw phone numbers like "+91 98765 43210" or "9876543210" so unsaved
-     * numbers are never mistakenly treated as a saved contact name.
-     */
-    fun looksLikeUnsavedPhoneNumber(sender: String?): Boolean {
-        val s = cleanSenderDisplay(sender)
-        if (s.isBlank()) return true
-        val hasLetters = s.any { it.isLetter() }
-        if (hasLetters) return false
-        val digits = s.count { it.isDigit() }
-        return digits >= 7
+    private fun sameContact(entry: String, name: String): Boolean {
+        val a = cleanSenderDisplay(entry)
+        val keyA = normalizeSenderKey(a)
+        val keyB = normalizeSenderKey(name)
+        // Emoji-only names have no key, so compare them as they are.
+        if (if (keyA.isEmpty() || keyB.isEmpty()) a == name else keyA == keyB) return true
+        if (a.any(Char::isLetter) || name.any(Char::isLetter)) return false
+        val digitsA = a.filter(Char::isDigit)
+        val digitsB = name.filter(Char::isDigit)
+        return if (digitsA.length >= 10 && digitsB.length >= 10) {
+            digitsA.takeLast(10) == digitsB.takeLast(10)
+        } else {
+            digitsA.length >= 7 && digitsA == digitsB
+        }
     }
 
     /**
@@ -245,7 +138,13 @@ object SentryAutoReplyHelper {
                 val groupPart = cleanTitle.substringAfter(" @ ").trim().ifBlank { cleanConv }
                 return Triple(true, groupPart, senderPart.ifBlank { cleanTitle })
             }
-            return Triple(true, cleanConv, cleanTitle)
+            // Groups can arrive as "Group (3 messages): Sender".
+            val sender = if (cleanTitle.startsWith(cleanConv)) {
+                cleanTitle.removePrefix(cleanConv).replace(Regex("^\\s*(?:\\([^)]*\\))?\\s*:\\s*"), "").ifBlank { cleanTitle }
+            } else {
+                cleanTitle
+            }
+            return Triple(true, cleanConv, sender)
         }
 
         if (cleanTitle.contains(" @ ")) {
@@ -271,30 +170,15 @@ object SentryAutoReplyHelper {
         return Triple(false, null, cleanTitle)
     }
 
-    fun shouldIgnoreNotificationContent(
-        sender: String?,
-        text: String?,
-        packageName: String?,
-        isGroupSummary: Boolean = false
-    ): Boolean {
-        if (isGroupSummary) return true
-        if (!isWhatsAppPackage(packageName)) return true
-        val cleanSender = cleanSenderDisplay(sender)
+    /** True for app status lines and "3 new messages" summaries, which nobody actually sent. */
+    fun isSystemNotice(sender: String?, text: String?): Boolean {
         val cleanText = sanitizeText(text)
-        if (cleanSender.isBlank() || cleanText.isBlank()) return true
-
-        val lowerSender = cleanSender.lowercase(Locale.ROOT)
-        val lowerText = cleanText.lowercase(Locale.ROOT)
-
-        if (lowerSender == "whatsapp" || lowerSender == "whatsapp business") return true
-        if (AGGREGATE_SUMMARY_REGEX.matches(lowerText)) return true
-        if (SYSTEM_TEXT_PREFIXES.any { lowerText == it || lowerText.startsWith(it) }) return true
-
-        // Media-only / call placeholders or self-message echoes often start with "You:"
-        if (lowerSender == "you") return true
-
-        return false
+        val name = cleanSenderDisplay(sender).lowercase(Locale.ROOT)
+        return cleanText.isEmpty() || name.isEmpty() || name in SYSTEM_SENDERS ||
+            AGGREGATE_SUMMARY_REGEX.matches(cleanText) || SYSTEM_TEXT.matches(cleanText)
     }
+
+    private val SYSTEM_SENDERS = setOf("whatsapp", "whatsapp business", "telegram", "instagram", "you")
 
     fun isSensitiveOrRiskyMessage(text: String?): Boolean {
         val clean = sanitizeText(text)
@@ -311,92 +195,11 @@ object SentryAutoReplyHelper {
         return CURRENCY_ASK_REGEX.containsMatchIn(lower)
     }
 
-    fun evaluateIncomingMessage(
-        message: IncomingWhatsAppMessage,
-        config: AutoReplyPolicyConfig,
-        lastAutoRepliedAtMs: Long = 0L,
-        nowMs: Long = System.currentTimeMillis(),
-        isGroupSummary: Boolean = false
-    ): AutoReplyDecision {
-        if (!config.enabled) {
-            return AutoReplyDecision(ReplyAction.IGNORE, "WhatsApp Auto-Reply is disabled")
-        }
-        if (shouldIgnoreNotificationContent(
-                sender = message.cleanSenderName.ifBlank { message.senderName },
-                text = message.messageText,
-                packageName = message.packageName,
-                isGroupSummary = isGroupSummary
-            )
-        ) {
-            return AutoReplyDecision(ReplyAction.IGNORE, "System/summary/empty/self-echo notification ignored")
-        }
-
-        // Exclusion is a hard veto: excluded senders/groups are skipped entirely — never
-        // drafted, queued or auto-sent — even when allowlisted or direct-eligible.
-        if (config.excludedContacts.isNotEmpty() &&
-            matchesAllowedContacts(message, config.excludedContacts)
-        ) {
-            return AutoReplyDecision(ReplyAction.IGNORE, "Sender/group is in the exclude list")
-        }
-
-        if (config.onlyAllowedContacts && !matchesAllowedContacts(message, config.allowedContacts)) {
-            val why = if (config.allowedContacts.none { sanitizeText(it).isNotBlank() }) {
-                "Allowlist mode is on with no added contacts"
-            } else {
-                "Sender/group is not in the WhatsApp allowlist"
-            }
-            return AutoReplyDecision(ReplyAction.IGNORE, why)
-        }
-
-        val sensitive = isSensitiveOrRiskyMessage(message.messageText)
-
-        // cooldownMs == 0 → cooldown disabled: reply to every message (user-set via Settings slider).
-        if (config.cooldownMs > 0L && lastAutoRepliedAtMs > 0L && nowMs - lastAutoRepliedAtMs in 0L until config.cooldownMs) {
-            return AutoReplyDecision(
-                action = if (sensitive) ReplyAction.SMART_CONFIRM else ReplyAction.IGNORE,
-                reason = "Cooldown active (${(config.cooldownMs - (nowMs - lastAutoRepliedAtMs)) / 1000L}s left)",
-                isSensitive = sensitive
-            )
-        }
-
-        if (sensitive) {
-            return AutoReplyDecision(
-                action = ReplyAction.SMART_CONFIRM,
-                reason = "Sensitive/OTP/payment/emergency content always requires Smart Confirm",
-                isSensitive = true
-            )
-        }
-
-        // Auto-send mode (default): reply to EVERYONE without an approval step —
-        // saved or not, 1:1 or group (the manager's group gate already decided
-        // whether a group message counts as directed). OTP/bank/emergency content
-        // is held above, and messages with no quick-reply pipe still hold so
-        // nothing fails silently.
-        if (!config.directAutoReplyForSavedContacts) {
-            return AutoReplyDecision(
-                action = ReplyAction.SMART_CONFIRM,
-                reason = "Approval mode on: suggestion waits for your tap",
-                isSensitive = false
-            )
-        }
-
-        if (config.requireRemoteInputForDirect && !message.hasRemoteInput) {
-            return AutoReplyDecision(
-                action = ReplyAction.SMART_CONFIRM,
-                reason = "Notification missing RemoteInput reply action; holding in Smart Confirm Mode",
-                isSensitive = false
-            )
-        }
-
-        return AutoReplyDecision(
-            action = ReplyAction.DIRECT_AUTO_REPLY,
-            reason = "Auto-send: replying without approval",
-            isSensitive = false
-        )
-    }
+    /** True inside the quiet window, which may run past midnight. */
+    fun inQuietHours(hour: Int, start: Int, end: Int): Boolean =
+        if (start <= end) hour in start until end else hour >= start || hour < end
 
     fun generateContextualFallbackDraft(
-        senderName: String,
         incomingText: String,
         defaultTemplate: String = DEFAULT_FALLBACK_TEMPLATE
     ): String {
@@ -420,23 +223,5 @@ object SentryAutoReplyHelper {
                 "Hi! Abhi thoda busy hoon, thodi der mein reply karta hoon."
             else -> baseTemplate
         }
-    }
-
-    fun matchPendingSenderScore(
-        query: String,
-        candidateSender: String,
-        cleanSender: String
-    ): Int {
-        val normQ = normalizeSenderKey(query)
-        val normCand = normalizeSenderKey(candidateSender)
-        val normClean = normalizeSenderKey(cleanSender)
-        if (normQ.isBlank()) return 0
-        if (normQ == normClean || normQ == normCand) return 100
-        if (normClean.startsWith(normQ) || normCand.startsWith(normQ)) return 85
-        if (normClean.contains(normQ) || normCand.contains(normQ)) return 70
-        val qTokens = normQ.split(" ").filter { it.length >= 2 }
-        val cTokens = (normClean.split(" ") + normCand.split(" ")).filter { it.length >= 2 }.toSet()
-        val overlap = qTokens.count { it in cTokens }
-        return if (overlap > 0) 40 + overlap * 15 else 0
     }
 }

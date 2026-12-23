@@ -22,7 +22,7 @@ class SentryTileService : TileService() {
 
     override fun onClick() {
         SentryPreferences.init(applicationContext)
-        SentryPreferences.autoReplyEnabled.set(!SentryPreferences.autoReplyEnabled.value)
+        SentryPreferences.setAutoReply(!SentryPreferences.autoReplyEnabled.value)
         SentryWidgetProvider.updateAll(applicationContext)
         refresh()
     }

@@ -59,7 +59,7 @@ fun GeneralScreen() {
             NavRow(
                 icon = Icons.Outlined.Notifications,
                 title = "App notifications",
-                subtitle = "Approval alerts, confirm prompts, status",
+                subtitle = "Daily report and status",
                 trailing = {
                     StatusPill(
                         if (notifOn) "On" else "Off",
