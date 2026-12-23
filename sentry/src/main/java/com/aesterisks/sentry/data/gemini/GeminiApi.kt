@@ -183,8 +183,10 @@ object GeminiApi {
             }
         }
         if (platform != ActivityLog.CHAT) {
-            if (notFound == models.size) ProblemAlerts.modelsMissing(all)
-            if (usedUp == models.size) ProblemAlerts.quotaUsedUp()
+            when (models.size) {
+                notFound -> ProblemAlerts.modelsMissing(all)
+                usedUp + notFound -> ProblemAlerts.quotaUsedUp()
+            }
         }
         return Result(null, error = error)
     }

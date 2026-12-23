@@ -49,6 +49,18 @@ def tap(text,scroll=False):
     check('tap '+text,False); return False
 def visible(): adb('uiautomator dump /sdcard/u.xml'); return re.findall(r'text="([^"]+)"',adb('cat /sdcard/u.xml'))
 
+def note(i): return bool(re.search(r'NotificationRecord\([^)]*pkg=%s[^\n]*id=%d '%(P,i),adb('dumpsys notification --noredact')))
+def wait(f,secs):
+    e=time.time()+secs
+    while time.time()<e:
+        if f(): return True
+        time.sleep(1.5)
+    return False
+def has(t): return any(t in x for x in visible())
+def mode(m): open('mode','w').write(m)
+def typ(t): tap('Message Sentry…'); adb('input text '+t.replace(' ','%s')); time.sleep(1)
+def back(): adb('input keyevent 4'); time.sleep(1.5)
+
 sh('adb root'); time.sleep(4); sh('adb wait-for-device')
 print(sh('adb install -r old.apk'),sh('adb install wa.apk'),sh('adb install ig.apk'))
 for p in(P,'com.whatsapp','com.instagram.android'): adb(f'pm grant {p} android.permission.POST_NOTIFICATIONS')
@@ -63,6 +75,7 @@ cmd('Old','sent while off'); time.sleep(2)
 prefs(auto_reply_enabled=True,enabled_at=int(time.time()*1000)); start(); time.sleep(3)
 check('nothing answered from before switch-on',not replies(),replies())
 
+if os.path.exists('focus'): exec(open('focus.py').read())
 n=len(replies()); q=len(prompts())
 cmd('Amit','Hello from amit'); cmd('Neha','neha asks about class'); time.sleep(8)
 check('two chats, one reply each',len(to('Amit',n))==1 and len(to('Neha',n))==1,replies()[n:])
@@ -134,17 +147,6 @@ adb('input keyevent 4'); time.sleep(1); tap('Report, quota and records',True); s
 adb('input keyevent 4'); time.sleep(1); tap('Replies'); shot('replies'); tap('Who gets replies'); shot('who'); adb('input keyevent 4'); tap('Cooldown and quiet hours'); shot('cooldown')
 
 # ---- 1.7.0
-def note(i): return bool(re.search(r'NotificationRecord\([^)]*pkg=%s[^\n]*id=%d '%(P,i),adb('dumpsys notification --noredact')))
-def wait(f,secs):
-    e=time.time()+secs
-    while time.time()<e:
-        if f(): return True
-        time.sleep(1.5)
-    return False
-def has(t): return any(t in x for x in visible())
-def mode(m): open('mode','w').write(m)
-def typ(t): tap('Message Sentry…'); adb('input text '+t.replace(' ','%s')); time.sleep(1)
-def back(): adb('input keyevent 4'); time.sleep(1.5)
 adb('logcat -c'); adb(f'pm grant {P} android.permission.RECORD_AUDIO')
 adb(f'am force-stop {P}'); sh("sqlite3 -version"); mode('')
 adb(f"sqlite3 /data/data/{P}/databases/sentry_activity.db \"delete from quota_limits\""); start()
