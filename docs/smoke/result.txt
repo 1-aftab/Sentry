@@ -1,0 +1,103 @@
+== install 1.5.0
+Performing Streamed Install
+Success
+      firstInstallTime=2026-12-23 02:26:05
+    lastUpdateTime=2026-12-23 02:26:05
+    versionCode=7 minSdk=24 targetSdk=28
+    versionName=1.5.0
+Starting: Intent { cmp=com.aesterisks.sentry/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.aesterisks.sentry/.MainActivity
+TotalTime: 2552
+WaitTime: 2569
+Complete
+/sdcard/u.xml: 1 file pulled, 0 skipped. 0.3 MB/s (12035 bytes in 0.045s)
+ text="Sentry"  text="New chat"  text="History"  text="What do you need?"  text="Add your Gemini API key in Stats to get AI replies."  text="Draft a polite reply"  text="Summarise today’s replies"  text="Write a busy message"  text="Message Sentry…"  text="Send"  text="Chat"  text="Replies"  text="Voice"  text="Stats" 
+/sdcard/u.xml: 1 file pulled, 0 skipped. 4.2 MB/s (12035 bytes in 0.003s)
+tap 'Replies' -> 405 2340
+/sdcard/u.xml: 1 file pulled, 0 skipped. 0.4 MB/s (16415 bytes in 0.043s)
+ text="Replies"  text="Settings"  text="Off"  text="Paused — nothing will be sent"  text="Resume"  text="Who gets replies"  text="Everyone"  text="Apps and groups"  text="WhatsApp, Business"  text="Reply style"  text="AI"  text="Cooldown and quiet hours"  text="2 min"  text="Safety Shield"  text="Finish setup to start replying"  text="Sentry needs notification access and unrestricted battery before it can reply. Fix setup opens the right page."  text="Fix setup"  text="Chat"  text="Replies"  text="Voice"  text="Stats" 
+/sdcard/u.xml: 1 file pulled, 0 skipped. 7.9 MB/s (16415 bytes in 0.002s)
+tap 'Resume' -> 184 646
+-- after Resume:
+/sdcard/u.xml: 1 file pulled, 0 skipped. 15.2 MB/s (16403 bytes in 0.001s)
+ text="Replies"  text="Settings"  text="On"  text="Listening to WhatsApp"  text="Pause"  text="Who gets replies"  text="Everyone"  text="Apps and groups"  text="WhatsApp, Business"  text="Reply style"  text="AI"  text="Cooldown and quiet hours"  text="2 min"  text="Safety Shield"  text="Finish setup to start replying"  text="Sentry needs notification access and unrestricted battery before it can reply. Fix setup opens the right page."  text="Fix setup"  text="Chat"  text="Replies"  text="Voice"  text="Stats" 
+/sdcard/u.xml: 1 file pulled, 0 skipped. 0.4 MB/s (16403 bytes in 0.043s)
+tap 'Voice' -> 675 2340
+/sdcard/u.xml: 1 file pulled, 0 skipped. 1.6 MB/s (8759 bytes in 0.005s)
+tap 'Stats' -> 945 2340
+/sdcard/u.xml: 1 file pulled, 0 skipped. 0.6 MB/s (18232 bytes in 0.031s)
+tap 'Settings' -> 946 209
+/sdcard/u.xml: 1 file pulled, 0 skipped. 0.4 MB/s (19058 bytes in 0.047s)
+tap 'AI & Personality' -> NOT FOUND
+/sdcard/u.xml: 1 file pulled, 0 skipped. 0.5 MB/s (19058 bytes in 0.038s)
+tap 'AI &amp; Personality' -> 270 797
+== update to 1.6.0 over the top
+Performing Streamed Install
+Success
+      firstInstallTime=2026-12-23 02:26:05
+    lastUpdateTime=2026-12-23 02:27:24
+    versionCode=8 minSdk=24 targetSdk=28
+    versionName=1.6.0
+Starting: Intent { cmp=com.aesterisks.sentry/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.aesterisks.sentry/.MainActivity
+TotalTime: 1796
+WaitTime: 1800
+Complete
+/sdcard/u.xml: 1 file pulled, 0 skipped. 0.3 MB/s (12035 bytes in 0.043s)
+tap 'Replies' -> 405 2340
+-- after update:
+/sdcard/u.xml: 1 file pulled, 0 skipped. 14.6 MB/s (16403 bytes in 0.001s)
+ text="Replies"  text="Settings"  text="On"  text="Listening to WhatsApp"  text="Pause"  text="Who gets replies"  text="Everyone"  text="Apps and groups"  text="WhatsApp, Business"  text="Reply style"  text="AI"  text="Cooldown and quiet hours"  text="2 min"  text="Safety Shield"  text="Finish setup to start replying"  text="Sentry needs notification access and unrestricted battery before it can reply. Fix setup opens the right page."  text="Fix setup"  text="Chat"  text="Replies"  text="Voice"  text="Stats" 
+/sdcard/u.xml: 1 file pulled, 0 skipped. 6.6 MB/s (16403 bytes in 0.002s)
+tap 'Stats' -> 945 2340
+/sdcard/u.xml: 1 file pulled, 0 skipped. 20.4 MB/s (18232 bytes in 0.001s)
+ text="Stats"  text="Settings"  text="0"  text="AI replies sent today"  text="chat, voice and WhatsApp — resets with Gemini's daily free quota (~1:30 PM IST)"  text="Failed attempts"  text="0"  text="Fallback replies"  text="0"  text="ALL TIME — WHATSAPP"  text="Auto-sent"  text="0"  text="Safety shielded"  text="0"  text="Ignored or skipped"  text="0"  text="The big number counts every AI reply today across chat, voice and WhatsApp (resets with the Gemini quota day). Auto-sent counts WhatsApp replies since install."  text="Gemini API key"  text="Manage"  text="Notification listener"  text="Not granted"  text="Auto-reply"  text="On"  text="Sentry"  text="v1.6.0"  text="Chat"  text="Replies"  text="Voice"  text="Stats" 
+== crashes
+12-23 02:26:23.557  2939  2939 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-23 02:26:23.585  2939  2939 I AndroidRuntime: Using default boot image
+12-23 02:26:23.585  2939  2939 I AndroidRuntime: Leaving lock profiling enabled
+12-23 02:26:23.854  2939  2939 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-23 02:26:25.291  2939  2939 D AndroidRuntime: Shutting down VM
+12-23 02:26:26.838  3198  3198 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-23 02:26:26.841  3198  3198 I AndroidRuntime: Using default boot image
+12-23 02:26:26.841  3198  3198 I AndroidRuntime: Leaving lock profiling enabled
+12-23 02:26:26.980  3198  3198 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-23 02:26:28.225  3198  3198 D AndroidRuntime: Shutting down VM
+12-23 02:26:32.551  3447  3447 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-23 02:26:32.565  3447  3447 I AndroidRuntime: Using default boot image
+12-23 02:26:32.565  3447  3447 I AndroidRuntime: Leaving lock profiling enabled
+12-23 02:26:32.907  3447  3447 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-23 02:26:34.196  3447  3447 D AndroidRuntime: Shutting down VM
+12-23 02:26:35.594  3588  3588 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-23 02:26:35.611  3588  3588 I AndroidRuntime: Using default boot image
+12-23 02:26:35.611  3588  3588 I AndroidRuntime: Leaving lock profiling enabled
+12-23 02:26:35.764  3588  3588 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-23 02:26:36.856  3588  3588 D AndroidRuntime: Shutting down VM
+12-23 02:26:40.926  3749  3749 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-23 02:26:40.934  3749  3749 I AndroidRuntime: Using default boot image
+12-23 02:26:40.934  3749  3749 I AndroidRuntime: Leaving lock profiling enabled
+12-23 02:26:41.182  3749  3749 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-23 02:26:42.270  3749  3749 D AndroidRuntime: Shutting down VM
+12-23 02:26:43.783  3918  3918 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-23 02:26:43.790  3918  3918 I AndroidRuntime: Using default boot image
+12-23 02:26:43.790  3918  3918 I AndroidRuntime: Leaving lock profiling enabled
+12-23 02:26:43.979  3918  3918 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-23 02:26:45.026  3918  3918 D AndroidRuntime: Shutting down VM
+12-23 02:26:56.265  4110  4110 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-23 02:26:56.298  4110  4110 I AndroidRuntime: Using default boot image
+12-23 02:26:56.298  4110  4110 I AndroidRuntime: Leaving lock profiling enabled
+12-23 02:26:56.686  4110  4110 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-23 02:26:59.305  4110  4110 D AndroidRuntime: Shutting down VM
+12-23 02:27:04.238  4280  4280 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-23 02:27:04.245  4280  4280 I AndroidRuntime: Using default boot image
+12-23 02:27:04.245  4280  4280 I AndroidRuntime: Leaving lock profiling enabled
+12-23 02:27:04.606  4280  4280 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-23 02:27:05.706  4280  4280 D AndroidRuntime: Shutting down VM
+== end
+  * ServiceRecord{b4fdd87 u0 com.aesterisks.sentry/.data.service.SentryForegroundService c:com.aesterisks.sentry}
+    isForeground=true foregroundId=44 types=0x00000000 foregroundNoti=Notification(channel=sentry_status shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|NO_CLEAR|FOREGROUND_SERVICE color=0x00000000 actions=1 vis=PRIVATE)
+4552
