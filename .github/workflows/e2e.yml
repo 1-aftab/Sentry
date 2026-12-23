@@ -1,6 +1,6 @@
 name: Temporary emulator test
 on: { push: { branches: ["arena/ab3f4548-sentry"] } }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   e2e:
     runs-on: ubuntu-latest
@@ -31,6 +31,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo apt-get install -y imagemagick >/dev/null
+          pkill java || true; sleep 2; free -m; df -h .
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -38,6 +39,13 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          working-directory: e2e
-          script: |
-            python3 mock.py & sleep 1; python3 run.py
+          emulator-boot-timeout: 900
+          script: bash e2e/go.sh
+      - name: Report back to branch
+        if: always()
+        run: |
+          mkdir -p e2e/result; cp e2e/result.txt e2e/*.jpg e2e/prompts.jsonl e2e/result/ 2>/dev/null || true
+          (free -m; df -h .; adb devices) > e2e/result/host.txt 2>&1 || true
+          git checkout -q sentry settings.gradle.kts
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add -f e2e/result && git commit -qm "Temporary: emulator results" && git pull -q --rebase && git push -q

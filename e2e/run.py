@@ -33,7 +33,7 @@ def start(): adb(f'am start -n {P}/.MainActivity'); time.sleep(6)
 def pid(): return adb(f'pidof {P}').strip()
 def shot(n):
     sh(f'adb exec-out screencap -p > {n}.png; convert {n}.png -resize 540x -quality 60 {n}.jpg')
-    print(f'IMG {n} '+base64.b64encode(open(f'{n}.jpg','rb').read()).decode(),flush=True)
+    sh(f'rm {n}.png')
 def tap(text,scroll=False):
     for _ in range(12 if scroll else 3):
         adb('uiautomator dump /sdcard/u.xml'); x=adb('cat /sdcard/u.xml')
