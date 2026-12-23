@@ -18,6 +18,11 @@ def db(q):
     c=sqlite3.connect('db/sentry_activity.db'); r=c.execute(q).fetchall(); c.close(); return r
 XML='/data/data/%s/shared_prefs/sentry_prefs.xml'%P
 def prefs(**k):
+    for _ in range(5):
+        prefs1(**k); time.sleep(3); x=adb(f'cat {XML}')
+        if all(f'name="{n}"' in x and (str(v).lower() in x.lower()) for n,v in k.items() if n!="ignored"): return
+        print("retry prefs")
+def prefs1(**k):
     adb(f'am force-stop {P}'); time.sleep(1)
     x=adb(f'cat {XML}')
     if '<map' not in x: x="<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n</map>"
@@ -28,7 +33,7 @@ def prefs(**k):
         x=x.replace('</map>','    '+t+'\n</map>')
     open('p.xml','w').write(x); sh('adb push p.xml /data/local/tmp/p.xml')
     own=adb(f'stat -c %u /data/data/{P}').strip()
-    adb(f'mkdir -p /data/data/{P}/shared_prefs; cp /data/local/tmp/p.xml {XML}; chown -R {own}:{own} /data/data/{P}/shared_prefs; chmod 771 /data/data/{P}/shared_prefs; chmod 660 {XML}; restorecon -R /data/data/{P}/shared_prefs')
+    adb(f'mkdir -p /data/data/{P}/shared_prefs; cp /data/local/tmp/p.xml {XML}; chown -R {own}:{own} /data/data/{P}/shared_prefs; chmod 771 /data/data/{P}/shared_prefs; chmod 660 {XML}; for p in $(pidof {P}); do kill -9 $p; done; restorecon -R /data/data/{P}/shared_prefs')
 def start(): adb(f'am start -n {P}/.MainActivity'); time.sleep(6)
 def pid(): return adb(f'pidof {P}').strip()
 def shot(n):
@@ -47,7 +52,7 @@ def visible(): adb('uiautomator dump /sdcard/u.xml'); return re.findall(r'text="
 sh('adb root'); time.sleep(4); sh('adb wait-for-device')
 print(sh('adb install -r old.apk'),sh('adb install wa.apk'),sh('adb install ig.apk'))
 for p in(P,'com.whatsapp','com.instagram.android'): adb(f'pm grant {p} android.permission.POST_NOTIFICATIONS')
-start(); prefs(auto_reply_enabled=False,stat_sent=42,stat_held=3,stat_ignored=4,stat_blocked=5,quota_ai_ok=9,live_api_key='testkey',apps_enabled='com.whatsapp,com.whatsapp.w4b,com.instagram.android',pause_mins=5,only_allowed_contacts=True,allowed_contacts='Nobody',pending_queue_json='[secret]',excluded_contacts='Rahul'); start()
+prefs(auto_reply_enabled=False,stat_sent=42,stat_held=3,stat_ignored=4,stat_blocked=5,quota_ai_ok=9,live_api_key='testkey',apps_enabled='com.whatsapp,com.whatsapp.w4b,com.instagram.android',pause_mins=5,only_allowed_contacts=True,allowed_contacts='Nobody',pending_queue_json='[secret]',excluded_contacts='Rahul'); start()
 print(sh('adb install -r new.apk')); start()
 adb(f'cmd notification allow_listener {P}/{P}.data.automation.SentryNotificationListener'); time.sleep(3)
 t=dict(db('select name,value from totals')); check('legacy totals',(t.get('wa_auto_sent'),t.get('wa_safety'),t.get('wa_skipped'))==(42,3,9),t)
@@ -98,6 +103,7 @@ n=len(replies()); cmd('Class 12','rahul in group',sender='Rahul',group=True); ti
 # catch up after the process is killed, without duplicates
 n=len(replies()); adb(f'kill -9 {pid()}'); cmd('Late','sent while dead'); time.sleep(20)
 check('restart: no duplicate replies',{r[1] for r in replies()[n:]}<={'Late'},replies()[n:]); check('restart: missed message answered',len(to('Late',n))==1,(pid(),replies()[n:]))
+n=len(replies()); cmd('Pia','after restart',pkg=IG,plain=True); time.sleep(7); check('instagram still works after restart',len(to('Pia',n))==1,replies()[n:]); check('private chat not listed as group',db("select count(*) from events where sender in ('Pia','aftab.01') and type='skipped'")[0][0]==0)
 
 open('mode','w').write('daily'); n=len(replies()); q=len(prompts()); cmd('Amit','quota one'); time.sleep(8); cmd('Amit','quota two'); time.sleep(8)
 m=[p['model'] for p in prompts()[q:]]; check('stops using a model after its daily limit',m.count('gemini-3.5-flash')==1 and len(to('Amit',n))==2,m)

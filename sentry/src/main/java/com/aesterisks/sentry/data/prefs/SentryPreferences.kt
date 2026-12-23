@@ -95,6 +95,8 @@ object SentryPreferences {
     val excludedContacts = pref("excluded_contacts", "")
     /** Packages the engine listens to (WhatsApp on by default). */
     val appsEnabled = pref("apps_enabled", "com.whatsapp,com.whatsapp.w4b")
+    /** The owner's Instagram usernames, one per line, learned from Sentry's own replies. */
+    val instagramUsernames = pref("instagram_usernames", "")
     /** Reply in group chats only when the message is clearly directed at us. */
     val groupReplyMode = pref("group_reply_mode", "directed")
 

@@ -116,8 +116,6 @@ object SentryAutoReplyManager {
     private val lock = Mutex()
     private val chats = HashMap<String, Chat>()
     private val chatByNotification = HashMap<String, Chat>()
-    /** The owner's Instagram usernames, learned from Sentry's own replies. */
-    private val ownUsernames = HashSet<String>()
     /** Messages that arrived while auto-reply was off, so switching it on doesn't answer them. */
     private val seenWhileOff = LinkedHashSet<String>()
 
@@ -303,10 +301,13 @@ object SentryAutoReplyManager {
                 if (sender.isNotEmpty() && !sender.equals(chat.name, ignoreCase = true) &&
                     SentryAutoReplyHelper.sanitizeText(m.text) == SentryAutoReplyHelper.sanitizeText(chat.lastReply)
                 ) {
-                    ownUsernames += sender.lowercase(Locale.ROOT)
+                    val name = sender.lowercase(Locale.ROOT)
+                    val saved = SentryPreferences.instagramUsernames.value
+                    if (name !in saved.split('\n')) SentryPreferences.instagramUsernames.set("$saved\n$name".trim())
                 }
             }
         }
+        val ownUsernames = SentryPreferences.instagramUsernames.value.split('\n').filter { it.isNotEmpty() }
         return post.messages.map { m ->
             val own = m.fromMe || SentryAutoReplyHelper.cleanSenderDisplay(m.sender).lowercase(Locale.ROOT) in ownUsernames
             if (own == m.fromMe) m else m.copy(fromMe = true)
