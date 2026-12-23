@@ -36,6 +36,8 @@ import kotlin.coroutines.resume
 object GeminiApi {
     private const val TAG = "SentryGemini"
     private const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+    /** Google lists these with the text models, but they can't write replies. */
+    private val NOT_FOR_TEXT = listOf("image", "tts", "audio", "robotics", "computer-use", "embedding")
     private const val MISSING_FOR_MS = 6 * 3_600_000L
 
     /** [error] can come with a [text] when a streamed answer was cut off. */
@@ -244,7 +246,8 @@ object GeminiApi {
             .filter { method in methods(it) }
             .map { GeminiModels.clean(it.getString("name")) }
             // Newest first, as far as names can tell.
-            .filter { it.startsWith("gemini") }.sortedDescending().take(8)
+            .filter { name -> name.startsWith("gemini") && (method != "generateContent" || NOT_FOR_TEXT.none(name::contains)) }
+            .sortedDescending().take(10)
     }.getOrDefault(emptyList())
 
     private fun methods(model: JSONObject): List<String> {
