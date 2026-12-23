@@ -1,5 +1,5 @@
                total        used        free      shared  buff/cache   available
-Mem:            7931         919        3646          51        3713        7012
+Mem:            7930         951        3693          50        3634        6979
 Swap:           3071           0        3071
 Filesystem      Size  Used Avail Use% Mounted on
 /dev/root        72G   44G   29G  61% /

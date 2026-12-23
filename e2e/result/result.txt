@@ -8,7 +8,7 @@ Success
 Performing Streamed Install
 Success
 
-FAIL legacy totals {'tracking_since': 1798026884899, 'legacy_imported': 1798026884899, 'wa_auto_sent': 0, 'wa_safety': 0, 'wa_skipped': 0}
+PASS legacy totals 
 PASS old queue and pause removed 
 PASS today starts at zero 
 PASS nothing answered from before switch-on 
@@ -52,124 +52,109 @@ PASS private chat not used in group
 PASS excluded person ignored in group 
 PASS restart: no duplicate replies 
 PASS restart: missed message answered 
+PASS instagram still works after restart 
+PASS private chat not listed as group 
 PASS stops using a model after its daily limit 
 PASS limit learned 
 PASS fallback when Gemini is down 
-   (26931, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash')
-   (26931, 'ai_reply', 'Amit', '', '', 'gemini-3.5-flash')
-   (26931, 'auto_sent', 'Amit', '', '', '')
-   (26934, 'api_request', 'Neha', '', 'ok', 'gemini-3.5-flash')
-   (26934, 'ai_reply', 'Neha', '', '', 'gemini-3.5-flash')
-   (26934, 'auto_sent', 'Neha', '', '', '')
-   (26944, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash')
-   (26944, 'ai_reply', 'Amit', '', '', 'gemini-3.5-flash')
-   (26944, 'auto_sent', 'Amit', '', '', '')
-   (26956, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash')
-   (26956, 'ai_reply', 'Amit', '', '', 'gemini-3.5-flash')
-   (26956, 'auto_sent', 'Amit', '', '', '')
-   (26969, 'skipped', 'Rahul', 'On your exclude list', '', '')
-   (26971, 'api_request', 'Rahul Sharma', '', 'ok', 'gemini-3.5-flash')
-   (26971, 'ai_reply', 'Rahul Sharma', '', '', 'gemini-3.5-flash')
-   (26971, 'auto_sent', 'Rahul Sharma', '', '', '')
-   (26977, 'skipped', 'Unknown sender', 'Android hid the text because it may contain a code', '', '')
-   (26979, 'api_request', 'Sam', '', 'ok', 'gemini-3.5-flash')
-   (26979, 'flagged', 'Dev', 'Family question', '', '')
-   (26979, 'safety_reply', 'Dev', 'Family question', '', '')
-   (26979, 'ai_reply', 'Sam', '', '', 'gemini-3.5-flash')
-   (26979, 'auto_sent', 'Sam', '', '', '')
-   (26987, 'api_request', 'Leo', '', 'ok', 'gemini-3.5-flash')
-   (26987, 'ai_reply', 'Leo', '', '', 'gemini-3.5-flash')
-   (26987, 'auto_sent', 'Leo', '', '', '')
-   (26995, 'api_request', 'Leo', '', 'ok', 'gemini-3.5-flash')
-   (26995, 'ai_reply', 'Leo', '', '', 'gemini-3.5-flash')
-   (26995, 'auto_sent', 'Leo', '', '', '')
-   (27001, 'api_request', 'Mia', '', 'ok', 'gemini-3.5-flash')
-   (27001, 'ai_reply', 'Mia', '', '', 'gemini-3.5-flash')
-   (27001, 'auto_sent', 'Mia', '', '', '')
-   (27008, 'api_request', 'Mia', '', 'ok', 'gemini-3.5-flash')
-   (27008, 'ai_reply', 'Mia', '', '', 'gemini-3.5-flash')
-   (27008, 'auto_sent', 'Mia', '', '', '')
-   (27015, 'api_request', 'Insta Friend', '', 'ok', 'gemini-3.5-flash')
-   (27015, 'ai_reply', 'Insta Friend', '', '', 'gemini-3.5-flash')
-   (27024, 'api_request', 'Insta Friend', '', 'ok', 'gemini-3.5-flash')
-   (27024, 'ai_reply', 'Insta Friend', '', '', 'gemini-3.5-flash')
-   (27031, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash')
-   (27031, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash')
-   (27031, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash')
-   (27031, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash')
-   (27031, 'auto_sent', 'Tara', '', '', '')
-   (27039, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash')
-   (27039, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash')
-   (27039, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash')
-   (27039, 'auto_sent', 'Tara', '', '', '')
-   (27039, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash')
-   (27048, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash')
-   (27048, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash')
-   (27048, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash')
-   (27048, 'auto_sent', 'Tara', '', '', '')
-   (27048, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash')
-   (27056, 'api_request', 'Omar', '', 'ok', 'gemini-3.5-flash')
-   (27056, 'ai_reply', 'Omar', '', '', 'gemini-3.5-flash')
-   (27064, 'api_request', 'Omar', '', 'ok', 'gemini-3.5-flash')
-   (27064, 'ai_reply', 'Omar', '', '', 'gemini-3.5-flash')
-   (27071, 'api_request', 'Pia', '', 'ok', 'gemini-3.5-flash')
-   (27071, 'ai_reply', 'Pia', '', '', 'gemini-3.5-flash')
-   (27079, 'api_request', 'Pia', '', 'ok', 'gemini-3.5-flash')
-   (27079, 'ai_reply', 'Pia', '', '', 'gemini-3.5-flash')
-   (27084, 'skipped', 'Amit', 'Group message without an @mention', '', '')
-   (27098, 'skipped', 'Amit', 'Group message without an @mention', '', '')
-   (27105, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash')
-   (27105, 'ai_reply', 'Amit in Class 12', '', '', 'gemini-3.5-flash')
-   (27105, 'auto_sent', 'Amit in Class 12', '', '', '')
-   (27110, 'skipped', 'Rahul', 'On your exclude list', '', '')
-   (27124, 'skipped', 'Pia', 'Group message without an @mention', '', '')
-   (27124, 'skipped', 'aftab.01', 'Group message without an @mention', '', '')
-   (27124, 'skipped', 'Pia', 'Group message without an @mention', '', '')
-   (27124, 'skipped', 'aftab.01', 'Group message without an @mention', '', '')
-   (27125, 'api_request', 'Late', '', 'ok', 'gemini-3.5-flash')
-   (27126, 'ai_reply', 'Late', '', '', 'gemini-3.5-flash')
-   (27126, 'auto_sent', 'Late', '', '', '')
-   (27139, 'api_request', 'Amit', 'daily limit reached', 'failed', 'gemini-3.5-flash')
-   (27140, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash-lite')
-   (27140, 'ai_reply', 'Amit', '', '', 'gemini-3.5-flash-lite')
-   (27140, 'auto_sent', 'Amit', '', '', '')
-   (27147, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash-lite')
-   (27147, 'ai_reply', 'Amit', '', '', 'gemini-3.5-flash-lite')
-   (27147, 'auto_sent', 'Amit', '', '', '')
-   (27155, 'api_request', 'Zed', 'HTTP 500', 'failed', 'gemini-3.5-flash-lite')
-   (27156, 'api_request', 'Zed', 'HTTP 500', 'failed', 'gemini-flash-lite-latest')
-   (27156, 'fallback_reply', 'Zed', 'Gemini: HTTP 500', '', '')
-   (27156, 'auto_sent', 'Zed', '', '', '')
---------- beginning of main
-12-23 11:55:09.231  3254  3254 I SentryNotifListener: connected
-12-23 11:55:25.454  3623  3623 I SentryNotifListener: connected
-12-23 11:58:42.704  5741  5741 I SentryNotifListener: connected
-12-23 11:58:59.598  5741  5766 W SentryGemini: gemini-3.5-flash attempt 1: HTTP 429
-12-23 11:59:15.936  5741  5766 W SentryGemini: gemini-3.5-flash-lite attempt 1: HTTP 500
-12-23 11:59:16.947  5741  5766 W SentryGemini: gemini-flash-lite-latest attempt 2: HTTP 500
-
-FAIL ignored group messages listed 
-{'ai_reply': 26, 'api_request': 29, 'auto_sent': 18, 'fallback_reply': 1, 'flagged': 1, 'safety_reply': 1, 'skipped': 9}
+   (28204, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash')
+   (28204, 'api_request', 'Neha', '', 'ok', 'gemini-3.5-flash')
+   (28204, 'ai_reply', 'Amit', '', '', 'gemini-3.5-flash')
+   (28204, 'auto_sent', 'Amit', '', '', '')
+   (28205, 'ai_reply', 'Neha', '', '', 'gemini-3.5-flash')
+   (28205, 'auto_sent', 'Neha', '', '', '')
+   (28215, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash')
+   (28215, 'ai_reply', 'Amit', '', '', 'gemini-3.5-flash')
+   (28215, 'auto_sent', 'Amit', '', '', '')
+   (28225, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash')
+   (28225, 'ai_reply', 'Amit', '', '', 'gemini-3.5-flash')
+   (28225, 'auto_sent', 'Amit', '', '', '')
+   (28239, 'skipped', 'Rahul', 'On your exclude list', '', '')
+   (28241, 'api_request', 'Rahul Sharma', '', 'ok', 'gemini-3.5-flash')
+   (28241, 'ai_reply', 'Rahul Sharma', '', '', 'gemini-3.5-flash')
+   (28241, 'auto_sent', 'Rahul Sharma', '', '', '')
+   (28250, 'api_request', 'Sam', '', 'ok', 'gemini-3.5-flash')
+   (28250, 'flagged', 'Dev', 'Family question', '', '')
+   (28251, 'safety_reply', 'Dev', 'Family question', '', '')
+   (28251, 'ai_reply', 'Sam', '', '', 'gemini-3.5-flash')
+   (28251, 'auto_sent', 'Sam', '', '', '')
+   (28251, 'flagged', 'Bank', 'OTP, payment or emergency', '', '')
+   (28251, 'safety_blocked', 'Bank', 'OTP, payment or emergency', '', '')
+   (28260, 'api_request', 'Leo', '', 'ok', 'gemini-3.5-flash')
+   (28260, 'ai_reply', 'Leo', '', '', 'gemini-3.5-flash')
+   (28260, 'auto_sent', 'Leo', '', '', '')
+   (28268, 'api_request', 'Leo', '', 'ok', 'gemini-3.5-flash')
+   (28269, 'ai_reply', 'Leo', '', '', 'gemini-3.5-flash')
+   (28269, 'auto_sent', 'Leo', '', '', '')
+   (28275, 'api_request', 'Mia', '', 'ok', 'gemini-3.5-flash')
+   (28275, 'ai_reply', 'Mia', '', '', 'gemini-3.5-flash')
+   (28275, 'auto_sent', 'Mia', '', '', '')
+   (28282, 'api_request', 'Mia', '', 'ok', 'gemini-3.5-flash')
+   (28282, 'ai_reply', 'Mia', '', '', 'gemini-3.5-flash')
+   (28282, 'auto_sent', 'Mia', '', '', '')
+   (28289, 'api_request', 'Insta Friend', '', 'ok', 'gemini-3.5-flash')
+   (28289, 'ai_reply', 'Insta Friend', '', '', 'gemini-3.5-flash')
+   (28297, 'api_request', 'Insta Friend', '', 'ok', 'gemini-3.5-flash')
+   (28297, 'ai_reply', 'Insta Friend', '', '', 'gemini-3.5-flash')
+   (28305, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash')
+   (28305, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash')
+   (28305, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash')
+   (28305, 'auto_sent', 'Tara', '', '', '')
+   (28305, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash')
+   (28313, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash')
+   (28313, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash')
+   (28313, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash')
+   (28313, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash')
+   (28313, 'auto_sent', 'Tara', '', '', '')
+   (28322, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash')
+   (28322, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash')
+   (28322, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash')
+   (28322, 'auto_sent', 'Tara', '', '', '')
+   (28322, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash')
+   (28331, 'api_request', 'Omar', '', 'ok', 'gemini-3.5-flash')
+   (28331, 'ai_reply', 'Omar', '', '', 'gemini-3.5-flash')
+   (28339, 'api_request', 'Omar', '', 'ok', 'gemini-3.5-flash')
+   (28339, 'ai_reply', 'Omar', '', '', 'gemini-3.5-flash')
+   (28347, 'api_request', 'Pia', '', 'ok', 'gemini-3.5-flash')
+   (28347, 'ai_reply', 'Pia', '', '', 'gemini-3.5-flash')
+   (28354, 'api_request', 'Pia', '', 'ok', 'gemini-3.5-flash')
+   (28354, 'ai_reply', 'Pia', '', '', 'gemini-3.5-flash')
+   (28360, 'skipped', 'Amit', 'Group message without an @mention', '', '')
+   (28374, 'skipped', 'Amit', 'Group message without an @mention', '', '')
+   (28382, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash')
+   (28382, 'ai_reply', 'Amit in Class 12', '', '', 'gemini-3.5-flash')
+   (28382, 'auto_sent', 'Amit in Class 12', '', '', '')
+   (28387, 'skipped', 'Rahul', 'On your exclude list', '', '')
+   (28400, 'api_request', 'Late', '', 'ok', 'gemini-3.5-flash')
+   (28401, 'ai_reply', 'Late', '', '', 'gemini-3.5-flash')
+   (28401, 'auto_sent', 'Late', '', '', '')
+   (28417, 'api_request', 'Pia', '', 'ok', 'gemini-3.5-flash')
+   (28417, 'ai_reply', 'Pia', '', '', 'gemini-3.5-flash')
+   (28425, 'api_request', 'Amit', 'daily limit reached', 'failed', 'gemini-3.5-flash')
+   (28426, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash-lite')
+   (28426, 'ai_reply', 'Amit', '', '', 'gemini-3.5-flash-lite')
+   (28426, 'auto_sent', 'Amit', '', '', '')
+   (28433, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash-lite')
+   (28433, 'ai_reply', 'Amit', '', '', 'gemini-3.5-flash-lite')
+   (28433, 'auto_sent', 'Amit', '', '', '')
+   (28441, 'api_request', 'Zed', 'HTTP 500', 'failed', 'gemini-3.5-flash-lite')
+   (28442, 'api_request', 'Zed', 'HTTP 500', 'failed', 'gemini-flash-lite-latest')
+   (28443, 'fallback_reply', 'Zed', 'Gemini: HTTP 500', '', '')
+   (28443, 'auto_sent', 'Zed', '', '', '')
+PASS ignored group messages listed 
+{'ai_reply': 27, 'api_request': 30, 'auto_sent': 18, 'fallback_reply': 1, 'flagged': 2, 'safety_blocked': 1, 'safety_reply': 1, 'skipped': 4}
 PASS events match reality 
 PASS every request recorded 
-FAIL all-time total grew {'tracking_since': 1798026884899, 'legacy_imported': 1798026884899, 'wa_auto_sent': 18, 'wa_safety': 1, 'wa_skipped': 4}
+PASS all-time total grew 
 PASS text is encrypted 
-FAIL one report ([], 0)
+PASS one report 
 PASS no duplicate report 
 PASS alarm set 
-FAIL tap Daily report 
-FAIL notification opens report ['Internet, AndroidWifi', 'Internet', 'Bluetooth, On', 'Bluetooth', 'Flashlight, Off', 'Flashlight', 'Do Not Disturb, Off', 'Do Not Disturb', 'FakeChat', '14', 'Zed', 'Abhi busy hoon, thodi der mein baat karta hoon.', 'Amit', 'AI says ok egigc', 'Late', 'AI says ok cejjf', 'Class 12', 'Rahul:', 'rahul in group', 'Tara', 'AI says ok ehdfb', 'FakeChat', '5', 'Squad', 'Amit:', 'just talking', 'aftab.01', 'AI says ok hiceg', 'Silent', 'Sentry Auto-Reply is ON', 'Background protection active — replies send automatically', 'Android System', '2', 'AT Translated Set 2 keyboard configured', 'Keyboard layout set to English (US). Tap to change.', 'Serial console enabled', 'Performance is impacted. To disable, check bootloader.', 'Manage', 'Clear all', '5:29', 'Wed, Dec 23', '100%']
-['Stats', 'Settings', '26', 'AI replies today', 'WhatsApp 17 · Instagram 9', 'API requests used', '29', 'Fallback replies', '1', 'Failed API attempts', '3', 'Flagged messages', '1', 'Skipped messages', '9', 'GEMINI QUOTA', 'Resets in', '19h 59m 51s', 'Daily quota resets at 1:30 PM your time (midnight Pacific).', '3.5-flash', '25 used · limit 20 reached', '3.5-flash-lite', '3 used · limit unknown', 'flash-lite-latest', '1 used · limit unknown', 'Remaining is an estimate. Other apps using the same Google project share this quota.', 'Chat', 'Replies', 'Voice', 'Stats']
-['Flagged messages', '1', 'Skipped messages', '9', 'GEMINI QUOTA', 'Resets in', '19h 59m 46s', 'Daily quota resets at 1:30 PM your time (midnight Pacific).', '3.5-flash', '25 used · limit 20 reached', '3.5-flash-lite', '3 used · limit unknown', 'flash-lite-latest', '1 used · limit unknown', 'Remaining is an estimate. Other apps using the same Google project share this quota.', 'ALL TIME — WHATSAPP', 'Auto-sent', '18', 'Safety shielded', '1', 'Skipped', '4', 'DAILY ACTIVITY', 'Today', '26 AI · 29 API', 'Last daily report', 'Report, quota and records', 'Manage', 'Chat', 'Replies', 'Voice', 'Stats']
+PASS notification opens report 
+['Stats', 'Settings', '27', 'AI replies today', 'WhatsApp 17 · Instagram 10', 'API requests used', '30', 'Fallback replies', '1', 'Failed API attempts', '3', 'Flagged messages', '2', 'Skipped messages', '4', 'Sensitive, no reply sent', '1', 'GEMINI QUOTA', 'Resets in', '19h 38m 21s', 'Daily quota resets at 1:30 PM your time (midnight Pacific).', '3.5-flash', '26 used · limit 20 reached', '3.5-flash-lite', '3 used · limit unknown', 'flash-lite-latest', '1 used · limit unknown', 'Chat', 'Replies', 'Voice', 'Stats']
+['Skipped messages', '4', 'Sensitive, no reply sent', '1', 'GEMINI QUOTA', 'Resets in', '19h 38m 16s', 'Daily quota resets at 1:30 PM your time (midnight Pacific).', '3.5-flash', '26 used · limit 20 reached', '3.5-flash-lite', '3 used · limit unknown', 'flash-lite-latest', '1 used · limit unknown', 'Remaining is an estimate. Other apps using the same Google project share this quota.', 'ALL TIME — WHATSAPP', 'Auto-sent', '60', 'Safety shielded', '5', 'Skipped', '12', 'DAILY ACTIVITY', 'Today', '27 AI · 30 API', 'Last daily report', 'Report, quota and records', 'Manage', 'Chat', 'Replies', 'Voice', 'Stats']
 PASS reviewed saved 
 PASS works after reboot without opening the app 
 PASS alarm back after reboot 
 PASS no crash 
---------- beginning of main
-12-23 12:01:18.926   368   368 D AndroidRuntime: >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
-12-23 12:01:18.955   368   368 I AndroidRuntime: Using default boot image
-12-23 12:01:18.955   368   368 I AndroidRuntime: Leaving lock profiling enabled
-12-23 12:01:31.863   828   828 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
-12-23 12:02:00.590  1495  1495 I SentryNotifListener: connected
-
-FAILED ['legacy totals', 'ignored group messages listed', 'all-time total grew', 'one report', 'tap Daily report', 'notification opens report']
+ALL PASSED
