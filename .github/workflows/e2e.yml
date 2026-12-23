@@ -11,9 +11,14 @@ jobs:
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: "21" }
       - name: Unit tests and release build
-        run: ./gradlew :sentry:testDebugUnitTest :sentry:assembleRelease --no-daemon --no-configuration-cache --console=plain
+        run: |
+          set +e
+          ./gradlew :sentry:testDebugUnitTest :sentry:assembleRelease --continue --no-daemon --no-configuration-cache --console=plain > /tmp/b.log 2>&1; c=$?
+          grep -E "^e: |^w: |error:|FAILED|AssertionError|Exception|What went wrong|^> " /tmp/b.log | sed "s#file://$PWD/##" > /tmp/n.log
+          if [ $c != 0 ]; then grep -A12 "What went wrong" /tmp/b.log >> /tmp/n.log; fi
+          e2e/note.sh /tmp/n.log build; exit $c
       - name: Schema
-        run: cat sentry/schemas/*/1.json
+        run: python3 -c "import json,glob;json.dump(json.load(open(glob.glob('sentry/schemas/*/1.json')[0])),open('/tmp/s','w'),separators=(',',':'))" && e2e/note.sh /tmp/s schema
       - name: Build test APKs
         run: |
           sed -i 's#https://generativelanguage.googleapis.com#http://10.0.2.2:8080#' sentry/src/main/java/com/aesterisks/sentry/data/gemini/GeminiApi.kt
