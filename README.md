@@ -25,7 +25,6 @@ Sentry reads incoming message notifications and answers them for you through the
 - **Replies in your style.** Set the tone, length, emoji use, humour and language, and paste a few of your real messages for it to imitate.
 - **You choose who gets replies:** everyone, except the people and groups on your exclude list.
 - **Separate chats.** Every chat has its own memory. Private chats are never used in group replies, and several quick texts get one combined reply.
-- **Steps back when you're there.** Sentry leaves a chat alone for 5 minutes after you open it or reply in it. You can change this or switch it off (Android 8 or newer).
 - **Group chats:** off, only when a message contains an @mention or continues a recent thread, or always.
 - **Pacing:** an optional cooldown per person (off by default, VIPs skip it) and quiet hours.
 - **Fallback replies** that rotate when AI is off or unavailable.
@@ -73,6 +72,7 @@ Sentry does not update itself. To check for a new version, use **Settings → Ab
 - **Payment and OTP messages are skipped.** Messages mentioning things like OTPs, UPI, bank details or emergencies normally get no reply. This works by matching keywords, so it can miss some.
 - **AI replies don't say they are AI.** They are written as if you typed them, so consider telling the people you talk to.
 - **AI makes mistakes.** Check the daily activity in **Stats** from time to time.
+- **Sentry keeps replying while you chat.** Opening a chat or replying yourself does not stop it. Tap **Pause** on the Replies tab, the widget, the Quick Settings tile or the notification when you want to take over.
 - **Two bots can keep answering each other.** If someone you talk to also uses an auto-reply, set a cooldown.
 - **WhatsApp and other apps may restrict automated messaging.** Use Sentry at your own risk.
 
@@ -100,7 +100,7 @@ Sentry does not update itself. To check for a new version, use **Settings → Ab
 | No replies are sent | Check that Replies says **On**, notification access is granted, and WhatsApp notifications are enabled |
 | It stops after a while | Allow unrestricted battery and auto-start |
 | Only fallback replies are sent | Check your Gemini key and quota. The Replies tab shows the last AI attempt |
-| It replied once, then went quiet | Open **Stats → Today**. Every skipped message shows its reason, such as a cooldown or because you opened the chat |
+| It replied once, then went quiet | Open **Stats → Today**. Every skipped message shows its reason, such as a cooldown or a group message without an @mention |
 | Some messages are never answered on Android 15 or newer | Android hides notifications that seem to contain a code, sometimes including ordinary messages with numbers or from unsaved numbers. Stats lists them as skipped. Turning off Android's **Enhanced notifications** stops this, but then every app with notification access can read your OTP codes, and you lose Android's suggested replies |
 | "App not installed" when updating | The installed copy came from a different source, or it is a newer version |
 
@@ -135,7 +135,7 @@ The APK is written to `sentry/build/outputs/apk/debug/`. It is signed with your 
 <details>
 <summary><b>Releasing a new version (maintainer)</b></summary>
 
-1. In `sentry/version.json`, raise `version_name` (for example `1.7.0`) **and** `version_code` (`8` → `9`), then update `release_notes` and `changelog`.
+1. In `sentry/version.json`, raise `version_name` (for example `1.7.0`) **and** `version_code` (`9` → `10`), then update `release_notes` and `changelog`.
 2. Merge to `main`.
 
 GitHub Actions builds the APK, checks its version and signature, and publishes it as a new release. Existing releases are never changed or deleted. The APK is attached to the release only, so it uses no Actions artifact storage.

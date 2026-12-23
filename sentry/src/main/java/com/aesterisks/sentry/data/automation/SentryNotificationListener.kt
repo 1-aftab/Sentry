@@ -54,15 +54,6 @@ class SentryNotificationListener : NotificationListenerService() {
         if (sbn != null) toPost(sbn, catchUp = false)?.let(SentryAutoReplyManager::onPosted)
     }
 
-    /** Called on Android 8 and newer. Older versions don't say why a notification went away. */
-    override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?, reason: Int) {
-        if (sbn == null) return
-        when (reason) {
-            REASON_CLICK -> SentryAutoReplyManager.onChatOpened(sbn.key, tapped = true)
-            REASON_APP_CANCEL, REASON_APP_CANCEL_ALL -> SentryAutoReplyManager.onChatOpened(sbn.key, tapped = false)
-        }
-    }
-
     private fun toPost(sbn: StatusBarNotification, catchUp: Boolean): Post? {
         val n = sbn.notification ?: return null
         if (sbn.packageName == packageName) return null
@@ -75,8 +66,11 @@ class SentryNotificationListener : NotificationListenerService() {
             return null
         }
         val structured = listed.isNotEmpty()
-        val messages = listed.ifEmpty {
-            val time = n.`when`.takeIf { it > 0 } ?: sbn.postTime
+        val handle = replyHandle(n)
+        // Likes, follows and story alerts. Only real chats have a reply button in these apps.
+        if (!structured && handle == null && !SentryAutoReplyHelper.isWhatsApp(sbn.packageName)) return null
+        val time = n.`when`.takeIf { it > 0 } ?: sbn.postTime
+        val messages = listed.map { if (it.time > 0) it else it.copy(time = time) }.ifEmpty {
             listOf(RawMessage(sender = null, text = plainText(extras), time = time, fromMe = false))
         }
 
@@ -89,7 +83,7 @@ class SentryNotificationListener : NotificationListenerService() {
             shortcutId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) n.shortcutId.orEmpty() else "",
             messages = messages,
             structured = structured,
-            handle = replyHandle(n),
+            handle = handle,
             catchUp = catchUp,
         )
     }

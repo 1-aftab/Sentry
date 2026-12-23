@@ -99,10 +99,8 @@ object SentryAutoReplyManager {
         var handle: ReplyActionHandle? = null
         val pending = mutableListOf<Incoming>()
         var job: Job? = null
-        var postedAt = 0L
         var repliedAt = 0L
         var lastReply = ""
-        var pausedUntil = 0L
         val repliedTo = HashMap<String, Long>()
         val seenTexts = HashMap<String, Long>()
         var fallbackTurn = 0
@@ -169,29 +167,6 @@ object SentryAutoReplyManager {
         }
     }
 
-    /**
-     * The owner opened the chat: by tapping the notification, or because the messaging app
-     * removed it itself, which happens when the chat is read on the phone or a linked computer.
-     */
-    fun onChatOpened(notificationKey: String, tapped: Boolean) {
-        val at = System.currentTimeMillis()
-        val leaveAlone: suspend () -> Unit = {
-            chatByNotification[notificationKey]?.let { chat ->
-                // Apps also remove the notification after a quick reply, or to post it again.
-                val ownDoing = !tapped && (at - chat.repliedAt < 20_000L || chat.postedAt >= at)
-                if (!ownDoing) pause(chat, at, "You opened this chat")
-            }
-        }
-        if (tapped) {
-            inbox.trySend(leaveAlone)
-        } else {
-            scope.launch {
-                delay(1_500)
-                inbox.trySend(leaveAlone)
-            }
-        }
-    }
-
     // ---------------------------------------------------------------- incoming
 
     private suspend fun ingest(post: Post) {
@@ -199,16 +174,31 @@ object SentryAutoReplyManager {
         if (post.packageName !in apps) return
 
         val now = System.currentTimeMillis()
-        val (isGroup, groupName, titleSender) = SentryAutoReplyHelper.parseGroupMetadata(
-            post.title, post.conversationTitle, post.isGroup,
-        )
+        val isInstagram = SentryAutoReplyHelper.isInstagram(post.packageName)
+        val posted = if (isInstagram) markOwnInstagramMessages(post, now) else post.messages
+        if (isInstagram && posted.all { it.fromMe }) {
+            // Nothing to answer. The title may show only the owner's username, so keep the known chat.
+            chatByNotification[post.notificationKey]?.let { chat -> posted.lastOrNull()?.let { rememberOwnMessage(chat, it) } }
+            return
+        }
+        val instagram = if (isInstagram) {
+            SentryAutoReplyHelper.readInstagramChat(
+                post.title, post.conversationTitle, post.isGroup, posted.filter { !it.fromMe }.map { it.sender },
+            )
+        } else {
+            null
+        }
+        val (isGroup, groupName, titleSender) = instagram?.let { Triple(it.isGroup, it.name, it.name) }
+            ?: SentryAutoReplyHelper.parseGroupMetadata(post.title, post.conversationTitle, post.isGroup)
         val chatName = (if (isGroup) groupName else titleSender).orEmpty()
         val nameKey = SentryAutoReplyHelper.normalizeSenderKey(chatName).ifBlank { chatName }
         if (nameKey.isBlank()) return
-        val chatKey = listOf(post.packageName, if (isGroup) "group" else "direct", nameKey, post.shortcutId)
-            .joinToString("|")
+        // Without a chat id, Instagram's notification key still tells apart two chats with the same name.
+        val chatId = post.shortcutId.ifEmpty { if (isInstagram) post.notificationKey else "" }
+        val chatKey = listOf(post.packageName, if (isGroup) "group" else "direct", nameKey, chatId).joinToString("|")
 
-        val incoming = post.messages.filter { !it.fromMe }.mapNotNull { m ->
+        val (own, received) = posted.partition { it.fromMe || instagram?.isOwner(it.sender) == true }
+        val incoming = received.mapNotNull { m ->
             val text = SentryAutoReplyHelper.sanitizeText(m.text)
             val sender = if (isGroup) SentryAutoReplyHelper.cleanSenderDisplay(m.sender ?: titleSender) else chatName
             if (SentryAutoReplyHelper.isSystemNotice(sender, text)) return@mapNotNull null
@@ -225,10 +215,10 @@ object SentryAutoReplyManager {
         val chat = chats.getOrPut(chatKey) { Chat(chatKey, post.packageName, chatName, isGroup) }
         post.handle?.let { chat.handle = it }
         chat.notificationKey = post.notificationKey
-        chat.postedAt = now
         chatByNotification[post.notificationKey] = chat
 
-        post.messages.filter { it.fromMe }.maxByOrNull { it.time }?.let { noticeOwnMessage(chat, it, now) }
+        val lastOwn = own.maxByOrNull { it.time }
+        lastOwn?.let { rememberOwnMessage(chat, it) }
 
         // Excluded people first: their messages are never stored, queued or used as context.
         val excludedList = SentryAutoReplyHelper.parseContacts(SentryPreferences.excludedContacts.value)
@@ -244,13 +234,19 @@ object SentryAutoReplyManager {
             SentryPreferences.ignoreBefore.value,
             now - MAX_AGE_MS,
             if (post.catchUp) maxOf(now - CATCH_UP_MS, SentryPreferences.enabledAt.value) else 0L,
+            // While Sentry was stopped, the owner may have answered already.
+            if (post.catchUp) lastOwn?.time ?: 0L else 0L,
         )
         excluded.filter { isNew(it) && it.time >= oldest }.forEach { skip(chat, it, "On your exclude list", keepText = false) }
 
         val unseen = allowed.filter(::isNew)
         if (unseen.isEmpty()) return
 
-        if (isGroup && !groupMessageIsForUs(chat, unseen, now)) return
+        if (isGroup && !groupMessageIsForUs(chat, unseen, now)) {
+            val reason = if (SentryPreferences.groupReplyMode.value == "off") "Group replies are off" else "Group message without an @mention"
+            unseen.filter { it.time >= oldest }.forEach { skip(chat, it, reason, keepText = false) }
+            return
+        }
 
         val newest = unseen.maxOf { it.time }
         val (fresh, earlier) = unseen.partition { it.time >= oldest && it.time >= newest - BATCH_WINDOW_MS }
@@ -281,7 +277,6 @@ object SentryAutoReplyManager {
                 (isGroup || !SentryAutoReplyHelper.isListed(vips, m.sender))
             val reason = when {
                 quiet -> "Quiet hours"
-                now < chat.pausedUntil -> "You were active in this chat"
                 coolingDown -> "Cooldown"
                 else -> return@partition false
             }
@@ -294,6 +289,31 @@ object SentryAutoReplyManager {
         startReply(chat)
     }
 
+    /**
+     * Instagram can show the owner's replies under a username that Android doesn't mark as the owner.
+     * Sentry's own reply, coming back in the same private chat under another name, reveals it.
+     */
+    private fun markOwnInstagramMessages(post: Post, now: Long): List<RawMessage> {
+        val chat = chatByNotification[post.notificationKey]?.takeIf { !it.isGroup && now - it.repliedAt < 90_000L }
+        if (chat != null) {
+            post.messages.forEach { m ->
+                val sender = SentryAutoReplyHelper.cleanSenderDisplay(m.sender)
+                if (sender.isNotEmpty() && !sender.equals(chat.name, ignoreCase = true) &&
+                    SentryAutoReplyHelper.sanitizeText(m.text) == SentryAutoReplyHelper.sanitizeText(chat.lastReply)
+                ) {
+                    val name = sender.lowercase(Locale.ROOT)
+                    val saved = SentryPreferences.instagramUsernames.value
+                    if (name !in saved.split('\n')) SentryPreferences.instagramUsernames.set("$saved\n$name".trim())
+                }
+            }
+        }
+        val ownUsernames = SentryPreferences.instagramUsernames.value.split('\n').filter { it.isNotEmpty() }
+        return post.messages.map { m ->
+            val own = m.fromMe || SentryAutoReplyHelper.cleanSenderDisplay(m.sender).lowercase(Locale.ROOT) in ownUsernames
+            if (own == m.fromMe) m else m.copy(fromMe = true)
+        }
+    }
+
     /** "directed" answers a group only on an @mention or while a recent thread continues. */
     private fun groupMessageIsForUs(chat: Chat, messages: List<Incoming>, now: Long): Boolean =
         when (SentryPreferences.groupReplyMode.value) {
@@ -302,8 +322,8 @@ object SentryAutoReplyManager {
             else -> true
         }
 
-    /** The notification shows the owner's own message: Sentry's echo, or the owner replying. */
-    private suspend fun noticeOwnMessage(chat: Chat, own: RawMessage, now: Long) {
+    /** Keeps what the owner wrote as context. It never stops Sentry: only the on/off switch does. */
+    private suspend fun rememberOwnMessage(chat: Chat, own: RawMessage) {
         val text = SentryAutoReplyHelper.sanitizeText(own.text)
         val already = ActivityLog.dao.recentMessages(chat.key, 0, 20).any { it.fromMe && SecretBox.decrypt(it.text) == text }
         if (already || text.isEmpty()) return
@@ -313,18 +333,6 @@ object SentryAutoReplyManager {
                 chatKey = chat.key, ts = own.time, fromMe = true, sender = "", text = SecretBox.encrypt(text),
             ),
         )
-        if (own.time > maxOf(now - CATCH_UP_MS, SentryPreferences.ignoreBefore.value)) pause(chat, own.time, "You replied")
-    }
-
-    /** Drops the reply being prepared and leaves the chat to its owner for a while. */
-    private suspend fun pause(chat: Chat, at: Long, reason: String) {
-        chat.pausedUntil = maxOf(chat.pausedUntil, at + SentryPreferences.pauseMins.value * 60_000L)
-        val (answered, later) = chat.pending.partition { it.time <= at }
-        if (answered.isEmpty()) return
-        chat.job?.cancel()
-        chat.pending.clear()
-        answered.forEach { skip(chat, it, reason) }
-        later.forEach { skip(chat, it, "You were active in this chat") }
     }
 
     // ---------------------------------------------------------------- replying

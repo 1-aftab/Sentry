@@ -46,7 +46,7 @@ import com.aesterisks.sentry.ui.nav.SubScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val LIST_LIMIT = 500
+private const val LIST_LIMIT = 2_000
 
 private val FLAGGED = listOf(EventType.FLAGGED)
 
