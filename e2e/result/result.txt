@@ -13,144 +13,208 @@ PASS key moved to its own file
 PASS old queue and pause removed 
 PASS today starts at zero 
 PASS nothing answered from before switch-on 
-STATE begin pid 4070 up 116
-      com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener:com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener (user: 0 isPrimary: true)
-      userId=0 value={com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService, com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener, com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener}
-      ComponentInfo{com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener}
-      ComponentInfo{com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener} (user 0): android.service.notification.INotificationListener$Stub$Proxy@3b276ca
-baseline after 3
-PASS baseline 
-STATE baseline pid 4070 up 120
-      com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener:com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener (user: 0 isPrimary: true)
-      userId=0 value={com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService, com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener, com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener}
-      ComponentInfo{com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener}
-      ComponentInfo{com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener} (user 0): android.service.notification.INotificationListener$Stub$Proxy@3b276ca
-STATE killed often pid 4643 up 137
-      com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener:com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener (user: 0 isPrimary: true)
-      userId=0 value={com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService, com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener, com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener}
-      ComponentInfo{com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener}
-      ComponentInfo{com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener} (user 0): android.service.notification.INotificationListener$Stub$Proxy@285a54d
-back after repeated kills after 3
-PASS back after repeated kills 
-STATE back after repeated kills pid 4643 up 140
-      com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener:com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener (user: 0 isPrimary: true)
-      userId=0 value={com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService, com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener, com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener}
-      ComponentInfo{com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener}
-      ComponentInfo{com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener} (user 0): android.service.notification.INotificationListener$Stub$Proxy@285a54d
-12-23 14:16:53.724   566   599 W ActivityManager: Slow operation: 102ms so far, now at startProcess: starting to update pids map
-12-23 14:16:53.725   566   599 W ActivityManager: Slow operation: 102ms so far, now at startProcess: done updating pids map
-12-23 14:16:54.507   566   597 W ActivityManager: pid 566 system sent binder code 2 with flags 1 to frozen apps and got error -32
-12-23 14:16:54.636   566   597 W ActivityManager: pid 566 system sent binder code 2 with flags 1 to frozen apps and got error -32
-12-23 14:16:54.640   566   597 D ActivityManager: Too many transaction errors, throttling freezer binder callback.
-12-23 14:16:54.657   566   597 W ActivityManager: pid 566 system sent binder code 2 with flags 1 to frozen apps and got error -32
-12-23 14:16:54.657   566   597 D ActivityManager: Too many transaction errors, throttling freezer binder callback.
-12-23 14:16:54.820   566   597 W ActivityManager: pid 566 system sent binder code 2 with flags 1 to frozen apps and got error -32
-12-23 14:16:54.820   566   597 D ActivityManager: Too many transaction errors, throttling freezer binder callback.
-12-23 14:16:54.862   566   597 W ActivityManager: pid 566 system sent binder code 2 with flags 1 to frozen apps and got error -32
-12-23 14:16:54.862   566   597 D ActivityManager: Too many transaction errors, throttling freezer binder callback.
-12-23 14:16:54.889   566   678 D ActivityManager: freezing 3399 com.google.android.marvin.talkback
-12-23 14:16:54.947   566   678 D ActivityManager: freezing 2817 com.google.android.rkpdapp
-12-23 14:16:55.995   566   678 D ActivityManager: freezing 2646 com.android.chrome
-12-23 14:16:56.110   566   678 D ActivityManager: freezing 2078 com.google.android.partnersetup
-12-23 14:16:56.110   566   678 D ActivityManager: freezing 3355 com.google.android.apps.safetyhub
-12-23 14:16:56.640   566  1885 I ActivityManager: Process com.aesterisks.sentry (pid 4418) has died: fg  CEM 
-12-23 14:16:56.730   566   597 W ActivityManager: Rescheduling restart of crashed service com.aesterisks.sentry/.data.automation.SentryNotificationListener in 5836ms for mem-pressure-event
-12-23 14:16:57.198   566   597 W ActivityManager: Rescheduling restart of crashed service com.aesterisks.sentry/.data.automation.SentryNotificationListener in 0ms for mem-pressure-event
-12-23 14:16:57.228   566   599 I ActivityManager: Start proc 4485:com.aesterisks.sentry/u0a209 for service {com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener}
-12-23 14:16:59.762   566   678 D ActivityManager: freezing 1570 com.android.keychain
-12-23 14:16:59.763   566   678 D ActivityManager: freezing 3078 com.android.dynsystem:dynsystem
-12-23 14:16:59.769   566   678 D ActivityManager: freezing 3060 com.android.dynsystem
-12-23 14:16:59.769   566   678 D ActivityManager: freezing 1868 com.android.localtransport
-12-23 14:16:59.780  4485  4533 W SentryGuard: not connected, asking Android again
-12-23 14:16:59.799   566   598 D ActivityManager: sync unfroze 2078 com.google.android.partnersetup for 3
-12-23 14:17:00.092  4485  4485 I SentryNotifListener: connected
-12-23 14:17:00.619   566   678 D ActivityManager: freezing 4194 com.google.android.settings.intelligence
-12-23 14:17:00.696   566   598 D ActivityManager: sync unfroze 4194 com.google.android.settings.intelligence for 3
-12-23 14:17:00.987   566  1884 I ActivityManager: Process com.aesterisks.sentry (pid 4485) has died: prcp FGS 
-12-23 14:17:00.987   566  1884 W ActivityManager: Scheduling restart of crashed service com.aesterisks.sentry/.data.service.SentryForegroundService in 2884ms for start-requested
-12-23 14:17:00.988   566  1884 W ActivityManager: Scheduling restart of crashed service com.aesterisks.sentry/.data.automation.SentryNotificationListener in 12884ms for connection
-12-23 14:17:01.181   566   678 D ActivityManager: freezing 2373 com.google.android.gms.unstable
-12-23 14:17:01.211   566   598 D ActivityManager: sync unfroze 3399 com.google.android.marvin.talkback for 3
-12-23 14:17:01.242   566   597 W ActivityManager: Rescheduling restart of crashed service com.aesterisks.sentry/.data.service.SentryForegroundService in 9746ms for mem-pressure-event
-12-23 14:17:01.242   566   597 W ActivityManager: Rescheduling restart of crashed service com.aesterisks.sentry/.data.automation.SentryNotificationListener in 29746ms for mem-pressure-event
-12-23 14:17:01.329   566   598 D ActivityManager: sync unfroze 3355 com.google.android.apps.safetyhub for 3
-12-23 14:17:01.629   566   598 D ActivityManager: sync unfroze 2646 com.android.chrome for 3
-12-23 14:17:01.642   566   597 W ActivityManager: Rescheduling restart of crashed service com.aesterisks.sentry/.data.service.SentryForegroundService in 2230ms for mem-pressure-event
-12-23 14:17:01.642   566   597 W ActivityManager: Rescheduling restart of crashed service com.aesterisks.sentry/.data.automation.SentryNotificationListener in 12230ms for mem-pressure-event
-12-23 14:17:03.903   566   599 I ActivityManager: Start proc 4577:com.aesterisks.sentry/u0a209 for service {com.aesterisks.sentry/com.aesterisks.sentry.data.service.SentryForegroundService}
-12-23 14:17:04.929   566   582 I ActivityManager: Process com.aesterisks.sentry (pid 4577) has died: fg  CEM 
-12-23 14:17:05.013   566   597 W ActivityManager: Rescheduling restart of crashed service com.aesterisks.sentry/.data.automation.SentryNotificationListener in 5975ms for mem-pressure-event
-12-23 14:17:05.587   566   598 D ActivityManager: sync unfroze 2081 com.google.android.apps.wallpaper for 3
-12-23 14:17:05.852   566   597 W ActivityManager: Rescheduling restart of crashed service com.aesterisks.sentry/.data.automation.SentryNotificationListener in 0ms for mem-pressure-event
-12-23 14:17:05.866   566   599 I ActivityManager: Start proc 4643:com.aesterisks.sentry/u0a209 for service {com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener}
-12-23 14:17:06.165   566   678 D ActivityManager: freezing 1623 android.process.media
-12-23 14:17:06.750  4643  4663 W SentryGuard: not connected, asking Android again
-12-23 14:17:06.799  4643  4643 I SentryNotifListener: connected
-12-23 14:17:07.442   566  1882 D ActivityManager: sync unfroze 2373 com.google.android.gms.unstable for 6
-12-23 14:17:07.589   566  1845 D ActivityManager: sync unfroze 2817 com.google.android.rkpdapp for 6
-12-23 14:17:09.169   566  1766 I ActivityManager: Broadcasting: Intent { flg=0x400000 cmp=com.whatsapp/fake.Cmd (has extras) }
-12-23 14:17:09.173   566  1766 I ActivityManager: Enqueued broadcast Intent { flg=0x400000 cmp=com.whatsapp/fake.Cmd (has extras) }: 0
-12-23 14:17:09.183   566   586 I ActivityManager: Broadcast completed: result=0
-12-23 14:17:11.673   566   678 D ActivityManager: freezing 2078 com.google.android.partnersetup
-12-23 14:17:11.673   566   678 D ActivityManager: freezing 2646 com.android.chrome
-12-23 14:17:11.835   566   678 D ActivityManager: freezing 3399 com.google.android.marvin.talkback
+PASS two chats, one reply each 
+PASS chats never mix 
+PASS quick texts get one reply 
+PASS one request with all texts 
+PASS memory used 
+PASS several texts in one notification 
+PASS repost gets no reply 
+PASS exact exclude 
+PASS excluded text not sent to AI 
+PASS personal question shielded 
+PASS bhai gets AI 
+PASS otp no reply 
+PASS hidden or blocked message recorded 
+PASS otp and personal never sent to AI 
+PASS opening the chat does not stop the reply 
+PASS no pause after opening 
+PASS own reply does not pause 
+PASS instagram answered in instagram 
+PASS whatsapp never opened 
+PASS instagram answered again 
+PASS instagram memory 
+PASS both apps at once 0 
+PASS apps never mix 0 
+PASS both apps at once 1 
+PASS apps never mix 1 
+PASS both apps at once 2 
+PASS apps never mix 2 
+PASS instagram removing its notification does not stop the reply 
+PASS instagram keeps answering 
+PASS instagram plain title 
+PASS instagram plain title again 
+PASS no chat with myself 
+PASS instagram group ignored 
+PASS no reply loops 
+PASS undirected group ignored 
+PASS mention answered 
+PASS private chat not used in group 
+PASS excluded person ignored in group 
+PASS restart: no duplicate replies 
+PASS restart: missed message answered 
+PASS instagram still works after restart 
+PASS private chat not listed as group 
+PASS stops using a model after its daily limit 
+PASS limit learned 
+PASS fallback when Gemini is down 
+   (36425, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash')
+   (36425, 'api_request', 'Neha', '', 'ok', 'gemini-3.5-flash')
+   (36425, 'ai_reply', 'Amit', '', '', 'gemini-3.5-flash')
+   (36425, 'auto_sent', 'Amit', '', '', '')
+   (36425, 'ai_reply', 'Neha', '', '', 'gemini-3.5-flash')
+   (36425, 'auto_sent', 'Neha', '', '', '')
+   (36437, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash')
+   (36437, 'ai_reply', 'Amit', '', '', 'gemini-3.5-flash')
+   (36437, 'auto_sent', 'Amit', '', '', '')
+   (36447, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash')
+   (36447, 'ai_reply', 'Amit', '', '', 'gemini-3.5-flash')
+   (36447, 'auto_sent', 'Amit', '', '', '')
+   (36461, 'skipped', 'Rahul', 'On your exclude list', '', '')
+   (36463, 'api_request', 'Rahul Sharma', '', 'ok', 'gemini-3.5-flash')
+   (36463, 'ai_reply', 'Rahul Sharma', '', '', 'gemini-3.5-flash')
+   (36463, 'auto_sent', 'Rahul Sharma', '', '', '')
+   (36470, 'skipped', 'Unknown sender', 'Android hid the text because it may contain a code', '', '')
+   (36471, 'flagged', 'Dev', 'Family question', '', '')
+   (36471, 'safety_reply', 'Dev', 'Family question', '', '')
+   (36471, 'api_request', 'Sam', '', 'ok', 'gemini-3.5-flash')
+   (36471, 'ai_reply', 'Sam', '', '', 'gemini-3.5-flash')
+   (36471, 'auto_sent', 'Sam', '', '', '')
+   (36481, 'api_request', 'Leo', '', 'ok', 'gemini-3.5-flash')
+   (36481, 'ai_reply', 'Leo', '', '', 'gemini-3.5-flash')
+   (36481, 'auto_sent', 'Leo', '', '', '')
+   (36489, 'api_request', 'Leo', '', 'ok', 'gemini-3.5-flash')
+   (36489, 'ai_reply', 'Leo', '', '', 'gemini-3.5-flash')
+   (36489, 'auto_sent', 'Leo', '', '', '')
+   (36495, 'api_request', 'Mia', '', 'ok', 'gemini-3.5-flash')
+   (36496, 'ai_reply', 'Mia', '', '', 'gemini-3.5-flash')
+   (36496, 'auto_sent', 'Mia', '', '', '')
+   (36502, 'api_request', 'Mia', '', 'ok', 'gemini-3.5-flash')
+   (36503, 'ai_reply', 'Mia', '', '', 'gemini-3.5-flash')
+   (36503, 'auto_sent', 'Mia', '', '', '')
+   (36509, 'api_request', 'Insta Friend', '', 'ok', 'gemini-3.5-flash')
+   (36509, 'ai_reply', 'Insta Friend', '', '', 'gemini-3.5-flash')
+   (36516, 'api_request', 'Insta Friend', '', 'ok', 'gemini-3.5-flash')
+   (36517, 'ai_reply', 'Insta Friend', '', '', 'gemini-3.5-flash')
+   (36524, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash')
+   (36524, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash')
+   (36524, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash')
+   (36524, 'auto_sent', 'Tara', '', '', '')
+   (36524, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash')
+   (36532, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash')
+   (36532, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash')
+   (36532, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash')
+   (36532, 'auto_sent', 'Tara', '', '', '')
+   (36532, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash')
+   (36540, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash')
+   (36540, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash')
+   (36541, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash')
+   (36541, 'auto_sent', 'Tara', '', '', '')
+   (36541, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash')
+   (36549, 'api_request', 'Omar', '', 'ok', 'gemini-3.5-flash')
+   (36549, 'ai_reply', 'Omar', '', '', 'gemini-3.5-flash')
+   (36557, 'api_request', 'Omar', '', 'ok', 'gemini-3.5-flash')
+   (36557, 'ai_reply', 'Omar', '', '', 'gemini-3.5-flash')
+   (36564, 'api_request', 'Pia', '', 'ok', 'gemini-3.5-flash')
+   (36564, 'ai_reply', 'Pia', '', '', 'gemini-3.5-flash')
+   (36571, 'api_request', 'Pia', '', 'ok', 'gemini-3.5-flash')
+   (36571, 'ai_reply', 'Pia', '', '', 'gemini-3.5-flash')
+   (36577, 'skipped', 'Amit', 'Group message without an @mention', '', '')
+   (36590, 'skipped', 'Amit', 'Group message without an @mention', '', '')
+   (36597, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash')
+   (36597, 'ai_reply', 'Amit in Class 12', '', '', 'gemini-3.5-flash')
+   (36597, 'auto_sent', 'Amit in Class 12', '', '', '')
+   (36603, 'skipped', 'Rahul', 'On your exclude list', '', '')
+   (36614, 'api_request', 'Late', '', 'ok', 'gemini-3.5-flash')
+   (36614, 'ai_reply', 'Late', '', '', 'gemini-3.5-flash')
+   (36614, 'auto_sent', 'Late', '', '', '')
+   (36631, 'api_request', 'Pia', '', 'ok', 'gemini-3.5-flash')
+   (36632, 'ai_reply', 'Pia', '', '', 'gemini-3.5-flash')
+   (36639, 'api_request', 'Amit', 'daily limit reached', 'failed', 'gemini-3.5-flash')
+   (36640, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash-lite')
+   (36640, 'ai_reply', 'Amit', '', '', 'gemini-3.5-flash-lite')
+   (36640, 'auto_sent', 'Amit', '', '', '')
+   (36647, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash-lite')
+   (36647, 'ai_reply', 'Amit', '', '', 'gemini-3.5-flash-lite')
+   (36647, 'auto_sent', 'Amit', '', '', '')
+   (36654, 'api_request', 'Zed', 'HTTP 500', 'failed', 'gemini-3.5-flash-lite')
+   (36655, 'api_request', 'Zed', 'HTTP 500', 'failed', 'gemini-flash-lite-latest')
+   (36655, 'fallback_reply', 'Zed', 'Gemini: HTTP 500', '', '')
+   (36656, 'auto_sent', 'Zed', '', '', '')
+PASS ignored group messages listed 
+{'ai_reply': 27, 'api_request': 30, 'auto_sent': 18, 'fallback_reply': 1, 'flagged': 1, 'safety_reply': 1, 'skipped': 5}
+PASS events match reality 
+PASS every request recorded 
+PASS all-time total grew 
+PASS text is encrypted 
+PASS one report 
+PASS no duplicate report 
+PASS alarm set 
+PASS notification opens report 
+['Stats', 'Settings', '27', 'AI replies today', 'WhatsApp 17 · Instagram 10', 'API requests used', '30', 'Fallback replies', '1', 'Failed API attempts', '3', 'Flagged messages', '1', 'Skipped messages', '5', 'GEMINI QUOTA', 'Resets in', '17h 21m 32s', 'Daily quota resets at 1:30 PM your time (midnight Pacific).', '3.5-flash', '26 used · limit 20 reached', '3.5-flash-lite', '3 used · limit unknown', 'flash-lite-latest', '1 used · limit unknown', 'Remaining is an estimate. Other apps using the same Google project share this quota.', 'Chat', 'Replies', 'Voice', 'Stats']
+['Flagged messages', '1', 'Skipped messages', '5', 'GEMINI QUOTA', 'Resets in', '17h 21m 28s', 'Daily quota resets at 1:30 PM your time (midnight Pacific).', '3.5-flash', '26 used · limit 20 reached', '3.5-flash-lite', '3 used · limit unknown', 'flash-lite-latest', '1 used · limit unknown', 'Remaining is an estimate. Other apps using the same Google project share this quota.', 'ALL TIME — WHATSAPP', 'Auto-sent', '60', 'Safety shielded', '4', 'Skipped', '13', 'DAILY ACTIVITY', 'Today', '27 AI · 30 API', 'Last daily report', 'Report, quota and records', 'Manage', 'Chat', 'Replies', 'Voice', 'Stats']
+PASS reviewed saved 
+PASS finished message answered 
+['On', 'Listening to WhatsApp, Business, Instagram', 'Pause', 'Who gets replies', 'Everyone except 1', 'Apps and groups', 'WhatsApp, Business, Instagram', 'Reply style', 'AI', 'Cooldown and quiet hours', 'Off', 'Safety Shield', 'LIVE', 'Kia', 'WhatsApp · 8:09 PM · in 1.4 s', 'Sent', 'Amit in Squad', 'Instagram · 8:09 PM · Group message without an @mention', 'Skipped', 'Rahul', 'WhatsApp · 8:09 PM · On your exclude list', 'Skipped', 'Rahul in Class 12', 'WhatsApp · 8:09 PM · On your exclude list', 'Skipped', 'All recent messages', 'Chat', 'Replies', 'Voice', 'Stats']
+PASS live feed on Replies 
+PASS finished message is fast 
+['Live replies', 'LAST MESSAGE SEEN', 'WhatsApp', '23 Dec, 8:09 PM', 'Instagram', '23 Dec, 8:07 PM', "If a new message doesn't change this time, its app didn't show a notification that Sentry can read.", 'RECENT', 'Amit in Squad', 'WhatsApp · 8:09 PM · Group message without an @mention', 'Skipped', 'Kia', 'WhatsApp · 8:09 PM · in 1.4 s', 'Sent', 'Amit in Squad', 'Instagram · 8:09 PM · Group message without an @mention', 'Skipped', 'Rahul', 'WhatsApp · 8:09 PM · On your exclude list', 'Skipped', 'Rahul in Class 12', 'WhatsApp · 8:09 PM · On your exclude list', 'Skipped', 'Zed', 'WhatsApp · 8:07 PM · fallback reply', 'Sent', 'Amit', 'WhatsApp · 8:07 PM', 'Sent', 'Amit', 'Sent', 'Chat', 'Replies', 'Voice', 'Stats']
+PASS feed shows skipped with reason 
+PASS chat answers 
+PASS summary uses real records 
+PASS answer survives changing tabs 
+PASS no records in ordinary chat 
+PASS chat shows the error 
+PASS message kept after error 
+PASS try again works 
+PASS cut answer kept with error 
+PASS message menu 
+['Chat history', 'Clear all', 'Search chats', 'Save chats', 'Off: new chats are forgotten when Sentry closes. Saved ones stay until you delete them.', 'RECENT', 'Hello there', 'Chat answer part two', '23 Dec, 8:11 PM', 'Summarise today’s replies', 'Chat answer part two finished jgeha', '23 Dec, 8:09 PM', 'Chat', 'Replies', 'Voice', 'Stats']
+PASS history lists chats 
+PASS back returns to chat and keeps the draft 
+PASS cancel keeps chats 
+PASS one chat deleted 
+PASS chats survive a restart 
+PASS clear all 
+PASS deleted chats stay deleted 
+PASS unsaved chat says so 
+PASS unsaved chat is forgotten 
+['AI &amp; Personality', 'PROVIDER', 'Gemini API key (AI Studio)', '•••••••', 'Shared by auto-reply, chat and voice calls.', 'MODELS', 'Leave these empty to use the built-in models. Change one if a test says Google no longer has it.', 'Main model', 'gemini-3.5-flash', 'gemini-3.5-flash: Available', 'Faster model, used when the main one is slow', 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite: Available', 'Backup model', 'gemini-flash-lite-latest', 'gemini-flash-lite-latest: Available', 'Voice model', 'gemini-3.8-live', 'gemini-3.8-live: Available', 'Chat', 'Replies', 'Voice', 'Stats']
+PASS models tested 
+PASS back returns to Settings 
+PASS retired model reported with choices 
+PASS tapping a model selects it 
+PASS chosen model used 
+PASS key alert 
+PASS key alert clears 
+PASS models alert 
+PASS alert opens the right screen 
+PASS models alert clears 
+PASS access alert 
+PASS access alert clears 
+PASS replies after access is back 
+PASS connected before the cut 
+PASS really disconnected 
+PASS reconnects and answers what came in meanwhile 
+reconnected after 10
+W SentryGuard: not connected, asking Android again
+12-23 20:14:06.483  8722  8722 I SentryNotifListener: connected
+12-23 20:15:12.729  9143  9143 I SentryNotifListener: connected
+12-23 20:16:23.573  9604  9624 W SentryGuard: not connected, asking Android again
+12-23 20:16:26.778  9604  9604 I SentryNotifListener: connected
+12-23 20:16:26.873  9604  9604 W SentryNotifListener: disconnected
+12-23 20:16:27.035  9604  9604 I SentryNotifListener: connected
+12-23 20:16:27.840  9604  9604 W SentryNotifListener: disconnected
+12-23 20:16:38.663  9604  9604 I SentryNotifListener: connected
+12-23 20:16:42.157  9604  9604 W SentryNotifListener: disconnected
+12-23 20:16:52.166  9604  9604 W SentryGuard: not connected, asking Android again
+12-23 20:16:52.171  9604  9604 I SentryNotifListener: connected
 
-STATE disabled pid 4824 up 153
-      userId=0 value={com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService, com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener, com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener}
-STATE enabled pid  up 158
-      userId=0 value={com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService, com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener, com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener}
-back after disable and enable after 151
-FAIL back after disable and enable 
-STATE back after disable and enable pid 4923 up 309
-      userId=0 value={com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService, com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener, com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener}
---------- beginning of system
-12-23 14:17:12.526   566   622 I ActivityManager: Killing 4643:com.aesterisks.sentry/u0a209 (adj 200): change com.aesterisks.sentry
-12-23 14:17:12.528   566   622 W ActivityManager: Scheduling restart of crashed service com.aesterisks.sentry/.data.service.SentryForegroundService in 8920ms for start-requested
-12-23 14:17:12.528   566   622 W ActivityManager: Scheduling restart of crashed service com.aesterisks.sentry/.data.automation.SentryNotificationListener in 18919ms for connection
-12-23 14:17:12.529   566   622 I ActivityManager:   Force stopping service ServiceRecord{2f87668 u0 com.aesterisks.sentry/.data.automation.SentryNotificationListener c:android}
-12-23 14:17:12.534   566   597 W ActivityManager: Rescheduling restart of crashed service com.aesterisks.sentry/.data.service.SentryForegroundService in 9994ms for mem-pressure-event
-12-23 14:17:12.582   566  1879 V ActivityManager: Got obituary of 4643:com.aesterisks.sentry
-12-23 14:17:15.643   566   678 D ActivityManager: freezing 2081 com.google.android.apps.wallpaper
-12-23 14:17:16.245   566   597 W ActivityManager: Rescheduling restart of crashed service com.aesterisks.sentry/.data.service.SentryForegroundService in 5202ms for mem-pressure-event
-12-23 14:17:17.501   566   678 D ActivityManager: freezing 3355 com.google.android.apps.safetyhub
-12-23 14:17:17.577   566   678 D ActivityManager: freezing 2245 com.google.android.tts
-12-23 14:17:17.645   566   678 D ActivityManager: freezing 2817 com.google.android.rkpdapp
-12-23 14:17:18.549   566   678 D ActivityManager: freezing 2373 com.google.android.gms.unstable
-12-23 14:17:18.772   566   678 D ActivityManager: freezing 3372 com.google.android.gms.ui
-12-23 14:17:20.068   566   598 D ActivityManager: sync unfroze 3372 com.google.android.gms.ui for 10
-12-23 14:17:20.069   566   598 D ActivityManager: sync unfroze 2373 com.google.android.gms.unstable for 10
-12-23 14:17:21.373   566   678 D ActivityManager: freezing 4194 com.google.android.settings.intelligence
-12-23 14:17:21.453   566   599 I ActivityManager: Start proc 4824:com.aesterisks.sentry/u0a209 for service {com.aesterisks.sentry/com.aesterisks.sentry.data.service.SentryForegroundService}
-12-23 14:17:24.588   566   622 I ActivityManager: Killing 4824:com.aesterisks.sentry/u0a209 (adj 200): change com.aesterisks.sentry
-12-23 14:17:24.590   566   622 W ActivityManager: Scheduling restart of crashed service com.aesterisks.sentry/.data.service.SentryForegroundService in 20808ms for start-requested
-12-23 14:17:24.712   566  1881 V ActivityManager: Got obituary of 4824:com.aesterisks.sentry
---------- beginning of main
-12-23 14:17:29.711   566  1882 I ActivityManager: Broadcasting: Intent { flg=0x400000 cmp=com.whatsapp/fake.Cmd (has extras) }
-12-23 14:17:29.712   566  1882 I ActivityManager: Enqueued broadcast Intent { flg=0x400000 cmp=com.whatsapp/fake.Cmd (has extras) }: 0
-12-23 14:17:29.715   566   586 I ActivityManager: Broadcast completed: result=0
-12-23 14:17:34.602   566   678 D ActivityManager: freezing 3130 com.google.android.configupdater
-12-23 14:17:44.735   566   678 D ActivityManager: freezing 929 com.google.android.permissioncontroller
-12-23 14:17:45.405   566   599 I ActivityManager: Start proc 4923:com.aesterisks.sentry/u0a209 for service {com.aesterisks.sentry/com.aesterisks.sentry.data.service.SentryForegroundService}
-12-23 14:17:50.094   566   678 D ActivityManager: freezing 2373 com.google.android.gms.unstable
-12-23 14:17:50.094   566   678 D ActivityManager: freezing 3372 com.google.android.gms.ui
-12-23 14:17:50.842   566   678 D ActivityManager: freezing 3808 com.whatsapp
-12-23 14:17:57.782   566  1093 D ActivityManager: sync unfroze 2373 com.google.android.gms.unstable for 6
-12-23 14:17:57.890   566  1093 D ActivityManager: sync unfroze 2817 com.google.android.rkpdapp for 6
-12-23 14:18:07.918   566   678 D ActivityManager: freezing 2817 com.google.android.rkpdapp
-12-23 14:18:10.401   566   678 D ActivityManager: freezing 1512 com.google.android.googlequicksearchbox:search
-12-23 14:18:10.402   566   678 D ActivityManager: freezing 3983 com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
-12-23 14:18:12.926   566   678 D ActivityManager: freezing 2373 com.google.android.gms.unstable
-12-23 14:18:14.621   566   671 D ActivityManager: sync unfroze 1512 com.google.android.googlequicksearchbox:search for 6
-12-23 14:18:14.622   566   671 D ActivityManager: sync unfroze 3983 com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 for 6
-12-23 14:18:19.868   566   678 D ActivityManager: freezing 1966 com.google.android.as.oss
-12-23 14:18:34.685   566   678 D ActivityManager: freezing 1512 com.google.android.googlequicksearchbox:search
-12-23 14:18:34.685   566   678 D ActivityManager: freezing 3983 com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
-12-23 14:18:47.668   566   678 D ActivityManager: freezing 1664 android.process.acore
-
-after opening the app after 91
-FAIL after opening the app 
-STATE after opening the app pid 4923 up 407
-      userId=0 value={com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService, com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener, com.aesterisks.sentry/com.aesterisks.sentry.data.automation.SentryNotificationListener}
-FAIL quota alert 
-FAIL fallback at quota 
-FAILED ['back after disable and enable', 'after opening the app', 'quota alert', 'fallback at quota']
+PASS quota alert 
+PASS fallback at quota 
+['Voice', 'Puck', 'JARVIS Particle Orb', 'Start call', 'Talk to Sentry like an agent — it listens, thinks, and replies.', 'Invalid API Key: Google rejected the key. Please verify your Gemini API key in Settings.', 'Chat', 'Replies', 'Voice', 'Stats']
+PASS voice shows a rejected key 
+PASS works after reboot without opening the app 
+PASS alarm back after reboot 
+PASS no crash 
+ALL PASSED
