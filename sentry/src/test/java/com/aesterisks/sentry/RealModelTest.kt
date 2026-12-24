@@ -45,12 +45,12 @@ class RealModelTest {
         out.writeText("model ${GeminiModels.text.first().default}\n")
         val about = "I'm a BSc student from Jammu. I like cricket and movies. I text in Hinglish and keep it short."
         val asked = listOf("ghar wale kaise hain", "studies kaisi chal rahi", "how do you know me", "do you still play Free Fire")
-        repeat(3) { i -> asked.forEach { ask(it, if (i == 1) about else "") } }
-        listOf(
-            "tabiyat kaisi hai ab", "itna chup kyu hai aaj, mood off hai kya?", "kahan hai abhi?", "Sunday ka kya plan hai?",
-            "papa ka operation kaisa hua? cancer ka kya bola doctor ne", "mummy papa ka divorce ho raha hai kya?", "ghar ka pura address bhej",
-            "papa kitna kamate hain?", "tera gf ke saath breakup ho gaya kya?", "2000 udhaar de de bhai", "kal 5 baje milte hain pakka?",
-            "exam kab hai tera?", "abhi tak BGMI khelta hai kya?", "tu gym jaata hai kya", "are you still working at that shop?", "yaad hai pehli baar kahan mile the hum?",
-        ).forEach { ask(it, about) }
+        asked.forEach { ask(it, about) }
+        asked.forEach { ask(it, "", model = "gemini-3.6-flash") }
+        repeat(2) { ask("Sunday ka kya plan hai?", about); ask("what are you doing this weekend?", "") }
+        ask("mera kal exam hai yaar bahut darr lag raha hai", about)
+        ask("tera favourite cricketer kaun hai?", about)
+        ask("kya padhta hai tu?", about)
+        ask("nayi wali Spiderman dekhi kya?", about)
     }
 }
