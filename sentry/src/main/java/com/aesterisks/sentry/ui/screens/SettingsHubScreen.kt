@@ -41,7 +41,7 @@ private val PAGES = listOf(
     Page("Flagged sentences", "safety sensitive deflect alert emergency otp code password", SubScreen.FlaggedSentences),
     Page("People", "exclude contacts vip notes who gets replies", SubScreen.People),
     Page("Quiet hours and limit", "schedule night pause time hourly bot loop", SubScreen.Schedule),
-    Page("AI replies", "fallback template without ai", SubScreen.ReplyMode),
+    Page("AI replies", "fallback template without ai time gap minutes", SubScreen.ReplyMode),
     Page("System", "gemini api key problem alerts notifications", SubScreen.System),
     Page("Models", "gemini model test voice name", SubScreen.Models),
     Page("Backup providers", "groq openrouter openai other ai api key order test", SubScreen.Providers),

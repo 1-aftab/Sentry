@@ -28,7 +28,7 @@ object AttentionAlerts {
             "$app: ${reason.ifBlank { "Sentry left this message for you" }}." + if (maybeSent) "" else " Sentry did not answer.",
         )
 
-    /** Sentry could not decide or could not send. Part of the "Problem alerts" setting. */
+    /** No AI could answer and no fallback reply was sent, or sending failed. Part of the "Problem alerts" setting. */
     fun unanswered(chatKey: String, packageName: String, sender: String, app: String, reason: String, maybeSent: Boolean = false) {
         if (!SentryPreferences.problemAlerts.value) return
         show(UNANSWERED, chatKey, packageName, (if (maybeSent) "Check your chat: " else "Not answered: ") + sender, "$app: $reason." + if (maybeSent) "" else " Nothing was sent.")

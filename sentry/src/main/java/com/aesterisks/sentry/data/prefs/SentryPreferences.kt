@@ -174,6 +174,8 @@ object SentryPreferences {
     val fallback2 = pref("fallback_2", "")
     val fallback3 = pref("fallback_3", "")
     val fallback4 = pref("fallback_4", "")
+    /** Minutes between two fallback replies in one chat. See FallbackRule. */
+    val fallbackGapMins = pref("fallback_gap_mins", 30)
     val ownerName = pref("owner_name", "")
     /** One line per reply. See OwnerProfile. */
     val deflectLines = pref("deflect_lines", OwnerProfile.DEFLECT_LINES)

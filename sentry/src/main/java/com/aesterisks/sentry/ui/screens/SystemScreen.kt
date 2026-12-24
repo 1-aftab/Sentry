@@ -43,7 +43,7 @@ fun SystemScreen() {
         JCard {
             JSwitch(
                 title = "Problem alerts",
-                subtitle = "When a message could not be answered, Sentry can't see your messages, or Gemini stops working. " +
+                subtitle = "When a message could not be answered, Sentry can't see your messages, or the AI stops working. " +
                     "Emergencies always notify you",
                 checked = alerts,
             ) {

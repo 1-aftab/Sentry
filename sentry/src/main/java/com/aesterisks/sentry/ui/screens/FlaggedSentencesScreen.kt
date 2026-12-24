@@ -90,7 +90,7 @@ fun FlaggedSentencesScreen() {
                     "never sent to any AI, and their text is not saved.",
             )
             JHint("Emergencies are never answered. You get a loud notification instead.")
-            JHint("If no AI can be reached or the answer is unclear, nothing is sent and you get a notification.")
+            JHint("If no AI can answer, or its reply is not safe, a fallback reply is sent. You choose how often in AI replies.")
             JHint("Sentry never sends promises, money, confirmed meetings or codes.")
         }
     }

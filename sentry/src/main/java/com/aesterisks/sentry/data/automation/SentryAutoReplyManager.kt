@@ -109,6 +109,7 @@ object SentryAutoReplyManager {
         val repliedTo = HashMap<String, Long>()
         val seenTexts = HashMap<String, Long>()
         var fallbackTurn = 0
+        var fallbackAt = 0L
         var deflectTurn = 0
 
         val app get() = SentryAutoReplyHelper.appName(packageName)
@@ -125,7 +126,7 @@ object SentryAutoReplyManager {
     /** The AI or the owner's rules leave it to the owner. */
     private class Alert(val reason: String) : Plan()
     private class Skip(val reason: String) : Plan()
-    /** Nobody could decide, so nothing is sent. */
+    /** No AI could answer safely, and a fallback reply isn't right either. */
     private class Unsure(val reason: String) : Plan()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -581,6 +582,7 @@ object SentryAutoReplyManager {
         val tookMs = now - batch.first().arrivedAt
         show(chat, batch, LiveFeed.Stage.SENT, LiveFeed.replyKind(draft.type), tookMs, draft.ai)
         chat.repliedAt = now
+        if (draft.type == EventType.FALLBACK_REPLY) chat.fallbackAt = now
         chat.lastReply = draft.text
         people.forEach { chat.repliedTo[it] = now }
         ActivityLog.dao.insert(
@@ -630,7 +632,7 @@ object SentryAutoReplyManager {
         )
     }
 
-    /** Nothing could be decided or sent. A wrong reply is worse than none, so the owner is told instead. */
+    /** Nothing could be decided or sent, so the owner is told instead. */
     private suspend fun giveUp(
         chat: Chat, batch: List<Incoming>, reason: String, reply: String? = null, maybeSent: Boolean = false, ai: String = "",
     ) {
@@ -693,7 +695,7 @@ object SentryAutoReplyManager {
 
     // ---------------------------------------------------------------- writing
 
-    /** Asks the AI once what to do and what to write. Without AI, the owner's fallback replies are used. */
+    /** Asks the AI what to do and what to write. When that fails, the owner's fallback replies are used. */
     private suspend fun decide(chat: Chat, batch: List<Incoming>): Plan {
         val noAi = when {
             !SentryPreferences.aiDraft.value -> "AI replies are off"
@@ -701,8 +703,11 @@ object SentryAutoReplyManager {
             else -> null
         }
         if (noAi != null) {
-            // Nobody should hear "busy, talk later" in an emergency.
-            return if (batch.any { PrivateContent.looksUrgent(it.text) }) Alert("This may be urgent") else fallback(chat, noAi)
+            return when (fallbackStep(chat, batch)) {
+                FallbackRule.Step.SEND -> fallback(chat, noAi)
+                FallbackRule.Step.TELL_OWNER -> Skip("A fallback reply was sent a short while ago")
+                FallbackRule.Step.TELL_OWNER_LOUDLY -> Alert("This may be urgent")
+            }
         }
 
         val history = ActivityLog.dao
@@ -716,11 +721,15 @@ object SentryAutoReplyManager {
         val incoming = batch.map { ReplyPrompt.Line(if (chat.isGroup) it.sender else "them", it.text) }
         val prompt = ReplyPrompt.build(chat.app, chat.name, chat.isGroup, history, incoming, AppRules.of(chat.packageName).tone)
         val result = ReplyAi.ask(prompt, chat.app, batch.last().sender)
-        return planFor(chat, result).also { it.ai = result.trace }
+        return planFor(chat, batch, result).also { it.ai = result.trace }
     }
 
-    private fun planFor(chat: Chat, result: ReplyAi.Result): Plan {
-        val answer = result.answer ?: return unsure(result.problem)
+    private suspend fun planFor(chat: Chat, batch: List<Incoming>, result: ReplyAi.Result): Plan {
+        val answer = result.answer ?: return when (fallbackStep(chat, batch)) {
+            FallbackRule.Step.SEND -> fallback(chat, result.problem)
+            FallbackRule.Step.TELL_OWNER -> unsure("${result.problem}. A fallback reply was sent a short while ago")
+            FallbackRule.Step.TELL_OWNER_LOUDLY -> unsure(result.problem)
+        }
         val decision = answer.decision
         setAiStatus("OK via ${answer.model}")
         return when (decision.action) {
@@ -740,6 +749,15 @@ object SentryAutoReplyManager {
 
     private fun setAiStatus(message: String) {
         _lastAiStatus.value = "$message · ${SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())}"
+    }
+
+    private suspend fun fallbackStep(chat: Chat, batch: List<Incoming>): FallbackRule.Step {
+        // The records also know about replies from before a restart.
+        val last = maxOf(chat.fallbackAt, runCatching { ActivityLog.dao.lastFallback(chat.key) }.getOrNull() ?: 0L)
+        return FallbackRule.next(
+            urgent = batch.any { PrivateContent.looksUrgent(it.text) },
+            lastSentAt = last, now = System.currentTimeMillis(), gapMinutes = SentryPreferences.fallbackGapMins.value,
+        )
     }
 
     /** The owner's fallback replies take turns, so nobody gets the same line twice in a row. */

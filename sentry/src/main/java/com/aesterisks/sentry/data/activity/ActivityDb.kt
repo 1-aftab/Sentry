@@ -233,6 +233,9 @@ abstract class ActivityDao {
     @Query("SELECT COUNT(*) FROM chat_messages WHERE chatKey = :chatKey AND ts >= :since AND messageKey LIKE 'reply:%'")
     abstract suspend fun repliesSince(chatKey: String, since: Long): Int
 
+    @Query("SELECT MAX(ts) FROM events WHERE type = 'fallback_reply' AND chatKey = :chatKey")
+    abstract suspend fun lastFallback(chatKey: String): Long?
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun insertPending(messages: List<PendingMessage>)
 
