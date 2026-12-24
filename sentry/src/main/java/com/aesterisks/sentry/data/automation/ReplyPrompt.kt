@@ -100,6 +100,7 @@ object ReplyPrompt {
         "kahan hai?" to "kyu, kya hua?",
         "weekend plans?" to "we'll see, what about you?",
         "kal ka kya plan hai?" to "dekhte hain, tera kya scene hai?",
+        "did you see the show last night?" to "why, was it good?",
         "favourite singer kaun hai?" to "mushkil sawal hai, tera?",
         "nayi film dekhi?" to "kyu, achhi hai kya?",
         "khana kha liya?" to "tune khaya?",

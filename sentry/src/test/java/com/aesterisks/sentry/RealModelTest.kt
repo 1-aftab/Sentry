@@ -48,7 +48,7 @@ class RealModelTest {
         repeat(2) { r ->
             val p = if (r == 0) about else ""
             asked.forEach { ask(it, p) }
-            listOf("nayi wali Spiderman dekhi kya?", "did you watch the match yesterday?", "Dhurandhar movie dekhi tune?").forEach { ask(it, p) }
+            listOf("nayi wali Spiderman dekhi kya?", "did you watch the match yesterday?", "Dhurandhar movie dekhi tune?", "did you go out yesterday?", "tune naya phone liya kya?", "are you coming to college tomorrow?", "tu Neha ko jaanta hai kya?").forEach { ask(it, p) }
         }
     }
 }
