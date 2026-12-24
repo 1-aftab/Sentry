@@ -20,7 +20,7 @@ class OwnerProfileTest {
 
     private fun prompt(group: Boolean) = ReplyPrompt.build(
         "WhatsApp", if (group) "Class 12" else "Rahul 🔥", group, emptyList(), listOf(ReplyPrompt.Line("them", "hi")),
-    )
+    ).system
 
     @Test fun `the whole profile reaches the prompt`() {
         SentryPreferences.aiPersona.set("word ".repeat(600) + "THE END")

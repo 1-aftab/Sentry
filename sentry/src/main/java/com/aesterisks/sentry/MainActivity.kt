@@ -57,13 +57,13 @@ import com.aesterisks.sentry.ui.screens.ActivitySettingsScreen
 import com.aesterisks.sentry.ui.screens.AiPersonalityScreen
 import com.aesterisks.sentry.ui.screens.AiReplyBehaviourScreen
 import com.aesterisks.sentry.ui.screens.AppsGroupsScreen
-import com.aesterisks.sentry.ui.screens.ApprovalSafetyScreen
 import com.aesterisks.sentry.ui.screens.AutoReplyScreen
 import com.aesterisks.sentry.ui.screens.ChatHistoryScreen
 import com.aesterisks.sentry.ui.screens.ChatScreen
 import com.aesterisks.sentry.ui.screens.DataBackupScreen
 import com.aesterisks.sentry.ui.screens.DashboardScreen
 import com.aesterisks.sentry.ui.screens.ExamplesScreen
+import com.aesterisks.sentry.ui.screens.FlaggedSentencesScreen
 import com.aesterisks.sentry.ui.screens.GeneralScreen
 import com.aesterisks.sentry.ui.screens.LiveFeedScreen
 import com.aesterisks.sentry.ui.screens.SchedulesCooldownScreen
@@ -194,7 +194,7 @@ private fun SubScreenContent(sub: SubScreen) {
         SubScreen.AppsGroups -> AppsGroupsScreen()
         SubScreen.AiReplyBehaviour -> AiReplyBehaviourScreen()
         SubScreen.SchedulesCooldown -> SchedulesCooldownScreen()
-        SubScreen.ApprovalSafety -> ApprovalSafetyScreen()
+        SubScreen.FlaggedSentences -> FlaggedSentencesScreen()
         SubScreen.ActivityHistory -> ActivityHistoryScreen()
         SubScreen.ActivitySettings -> ActivitySettingsScreen()
         is SubScreen.ActivityDay -> ActivityDayScreen(sub)

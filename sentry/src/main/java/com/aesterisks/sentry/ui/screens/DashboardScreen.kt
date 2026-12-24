@@ -103,7 +103,7 @@ fun DashboardScreen() {
         SectionLabel("ALL TIME — WHATSAPP")
         PlainRow("Auto-sent", total(TotalName.WA_AUTO_SENT), valueColor = Ink.text)
         JDivider()
-        PlainRow("Safety shielded", total(TotalName.WA_SAFETY), valueColor = Ink.text)
+        PlainRow("Deflected or left for you", total(TotalName.WA_SAFETY), valueColor = Ink.text)
         JDivider()
         PlainRow("Skipped", total(TotalName.WA_SKIPPED), valueColor = Ink.text)
 
@@ -182,11 +182,11 @@ internal fun DayRows(s: DayStats) {
     PlainRow("Skipped messages", s.skipped.toString())
     if (s.safetyBlocked > 0) {
         JDivider()
-        PlainRow("Sensitive, no reply sent", s.safetyBlocked.toString())
+        PlainRow("Left for you", s.safetyBlocked.toString())
     }
     if (s.sendFailed > 0) {
         JDivider()
-        PlainRow("Replies not sent", s.sendFailed.toString(), valueColor = Ink.danger)
+        PlainRow("Not answered, something failed", s.sendFailed.toString(), valueColor = Ink.danger)
     }
     if (s.voiceCalls > 0) {
         JDivider()

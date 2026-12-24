@@ -26,7 +26,7 @@ sealed interface SubScreen {
     data object AppsGroups : SubScreen
     data object AiReplyBehaviour : SubScreen
     data object SchedulesCooldown : SubScreen
-    data object ApprovalSafety : SubScreen
+    data object FlaggedSentences : SubScreen
 
     // Stats subpages
     data object ActivityHistory : SubScreen
@@ -43,7 +43,7 @@ val REPLY_SCREENS = setOf(
     SubScreen.AppsGroups,
     SubScreen.AiReplyBehaviour,
     SubScreen.SchedulesCooldown,
-    SubScreen.ApprovalSafety,
+    SubScreen.FlaggedSentences,
 )
 
 /** The open sub-screens. Back returns to the one before, or to the tab. */

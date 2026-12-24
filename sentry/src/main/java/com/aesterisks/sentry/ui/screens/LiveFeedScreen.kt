@@ -62,7 +62,7 @@ internal fun LiveRow(item: LiveFeed.Item) {
         LiveFeed.Stage.WRITING -> "Writing…" to Ink.accent
         LiveFeed.Stage.SENT -> "Sent" to Ink.success
         LiveFeed.Stage.SKIPPED -> "Skipped" to Ink.text2
-        LiveFeed.Stage.FAILED -> "Not sent" to Ink.danger
+        LiveFeed.Stage.FAILED -> "Not answered" to Ink.danger
     }
     val took = item.tookMs?.let { String.format(Locale.US, "in %.1f s", it / 1000.0) }
     Row(

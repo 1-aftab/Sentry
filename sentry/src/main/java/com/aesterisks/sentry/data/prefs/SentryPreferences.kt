@@ -3,6 +3,7 @@ package com.aesterisks.sentry.data.prefs
 import android.content.Context
 import android.content.SharedPreferences
 import com.aesterisks.sentry.data.activity.TotalName
+import com.aesterisks.sentry.data.automation.FlagRules
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -73,6 +74,7 @@ object SentryPreferences {
     fun init(context: Context) {
         if (sp != null) return
         val p = context.getSharedPreferences("sentry_prefs", Context.MODE_PRIVATE)
+        val fromOlderVersion = p.all.isNotEmpty() && !p.contains("settings_version")
         val s = context.getSharedPreferences("sentry_secret", Context.MODE_PRIVATE)
         moveKey(from = p, to = s)
         sp = p
@@ -81,7 +83,13 @@ object SentryPreferences {
         // Settings from older versions. The old approval queue held message text in plain form.
         val stale = OLD_KEYS.filter(p::contains)
         if (stale.isNotEmpty()) p.edit().apply { stale.forEach(::remove) }.apply()
+        if (fromOlderVersion) {
+            // Until 1.7.0 this name and these lines were fixed in the app. They stay as they were.
+            ownerName.set("Aftab")
+            deflectLines.set(DEFLECT_LINES_1_7_0)
+        }
         convertOldSettings()
+        settingsVersion.set(1)
         val now = System.currentTimeMillis()
         if (ignoreBefore.value == 0L) ignoreBefore.set(now)
         if (reportSince.value == 0L) reportSince.set(now)
@@ -105,12 +113,23 @@ object SentryPreferences {
         }
     }
 
+    private val DEFLECT_LINES_1_7_0 = """
+        That's personal — {name} will answer you himself. I'm his ai agent.
+        Not something I can answer — that's for {name}. I'm his ai agent, I handle the rest.
+        {name} will take that one himself. I'm his ai agent, so ask me anything else!
+        That's between them and {name}. I'm his ai agent — I only handle the regular stuff.
+        Personal question — {name} answers that himself. I'm his ai agent by the way.
+    """.trimIndent()
+
     private val OLD_KEYS = listOf(
         "reply_mode", "direct_saved_contacts", "only_allowed_contacts", "allowed_contacts",
         "approval_scope", "otp_guard", "quota_date_key", "quota_ai_ok", "quota_ai_fail",
         "quota_fallback", "stat_approved", "stat_rejected", "pending_queue_json",
-        "acted_message_ids", "reject_fallback_idx", "pause_mins", "chat_system",
+        "acted_message_ids", "reject_fallback_idx", "pause_mins", "chat_system", "tone", "schema_version",
     )
+
+    /** Present since 1.7.1. Without it, the saved settings come from an older version. */
+    private val settingsVersion = pref("settings_version", 0)
 
     // ---- master
     val autoReplyEnabled = pref("auto_reply_enabled", false)
@@ -135,12 +154,15 @@ object SentryPreferences {
     val modelBackup = pref("model_backup", "")
     val modelVoice = pref("model_voice", "")
     val aiPersona = pref("ai_persona", "")
-    /** casual | balanced | formal — injected into the reply prompt. */
-    val tone = pref("tone", "casual")
     val autoReplyTemplate = pref("auto_reply_template", "Abhi busy hoon, thodi der mein baat karta hoon.")
     val fallback2 = pref("fallback_2", "")
     val fallback3 = pref("fallback_3", "")
     val fallback4 = pref("fallback_4", "")
+    val ownerName = pref("owner_name", "")
+    /** One line per reply. See OwnerProfile. */
+    val deflectLines = pref("deflect_lines", OwnerProfile.DEFLECT_LINES)
+    /** The owner's example sentences as JSON. See FlagRules. */
+    val flagRules = pref("flag_rules", FlagRules.DEFAULT)
     /** Example replies as JSON. See OwnerProfile. */
     val examplePairs = pref("example_pairs", "[]")
     /** The examples of versions before 1.7.1. Moved to [examplePairs], then emptied. */
@@ -180,9 +202,6 @@ object SentryPreferences {
 
     // ---- voice call
     val voiceVoiceName = pref("voice_voice", "Puck")
-
-    // ---- backup
-    val schemaVersion = pref("schema_version", 1)
 
     /** Per-contact private notes as JSON {senderKey: note} — injected into AI drafts. */
     val contactNotes = pref("contact_notes", "{}")
@@ -227,7 +246,7 @@ object SentryPreferences {
     private val deviceOnly: Set<Pref<*>> by lazy {
         setOf(
             enabledAt, reportSince, ignoreBefore, statSent, statHeld, statIgnored, statBlocked,
-            chatHistory, openAlerts, lastSeen,
+            chatHistory, openAlerts, lastSeen, settingsVersion,
         )
     }
 

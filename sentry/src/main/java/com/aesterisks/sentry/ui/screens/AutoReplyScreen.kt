@@ -197,8 +197,8 @@ fun AutoReplyScreen() {
         )
         JDivider()
         PlainRow(
-            title = "Safety Shield",
-            onClick = { SentryNav.open(SubScreen.ApprovalSafety) },
+            title = "Flagged sentences",
+            onClick = { SentryNav.open(SubScreen.FlaggedSentences) },
         )
         JDivider()
 

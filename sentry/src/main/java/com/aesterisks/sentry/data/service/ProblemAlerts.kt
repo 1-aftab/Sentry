@@ -46,12 +46,12 @@ object ProblemAlerts {
 
     fun keyRejected(keyTag: String) = raise(
         Problem.GEMINI, "key $keyTag", "Your Gemini key stopped working",
-        "Google rejected it, so Sentry only sends your fallback replies. Tap to change the key.",
+        "Google rejected it, so Sentry can't answer messages. Tap to change the key.",
     )
 
     fun modelsMissing(models: List<String>) = raise(
         Problem.GEMINI, "models ${models.joinToString()}", "Gemini models are not available",
-        "Google no longer offers the models Sentry uses, so it only sends your fallback replies. Tap to choose others.",
+        "Google no longer offers the models Sentry uses, so it can't answer messages. Tap to choose others.",
     )
 
     fun quotaUsedUp() {
@@ -59,7 +59,7 @@ object ProblemAlerts {
         val reset = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(QuotaClock.nextReset(now)))
         raise(
             Problem.QUOTA, QuotaClock.dayKey(now), "Gemini quota used up for today",
-            "Sentry sends your fallback replies until the quota resets at $reset.",
+            "Sentry can't answer messages until the quota resets at $reset. It tells you which ones it left.",
         )
     }
 

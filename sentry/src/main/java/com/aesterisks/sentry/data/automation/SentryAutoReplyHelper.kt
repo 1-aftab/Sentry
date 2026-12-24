@@ -3,7 +3,7 @@ package com.aesterisks.sentry.data.automation
 import java.util.Locale
 
 /**
- * Text rules for auto-reply: names, groups, exclusions, system notices and sensitive content.
+ * Text rules for auto-reply: names, groups, exclusions and system notices.
  * Free of Android imports so it can be unit tested.
  */
 object SentryAutoReplyHelper {
@@ -34,20 +34,6 @@ object SentryAutoReplyHelper {
             """(?:this message was deleted|you deleted this message)""",
         ).joinToString("|", "(?:", ")[.…]*"),
         RegexOption.IGNORE_CASE,
-    )
-
-    private val SENSITIVE_KEYWORDS = listOf(
-        "otp", "one time password", "verification code", "verify code", "cvv",
-        "atm pin", "upi pin", "mpin", "password", "passcode",
-        "bank account", "netbanking", "aadhaar", "aadhar", "pan card",
-        "send money", "paise bhej", "paise transfer", "pay me", "upi id",
-        "gpay", "phonepe", "paytm", "neft", "imps", "ifsc",
-        "emergency", "hospital", "accident", "police", "urgent help", "bachao"
-    )
-
-    private val CURRENCY_ASK_REGEX = Regex(
-        "(?:₹|rs\\.?|inr|rupees?)\\s*\\d+|\\d+\\s*(?:rupees?|rs\\.?|inr)",
-        RegexOption.IGNORE_CASE
     )
 
     fun isWhatsApp(packageName: String): Boolean =
@@ -209,21 +195,6 @@ object SentryAutoReplyHelper {
     }
 
     private val SYSTEM_SENDERS = setOf("whatsapp", "whatsapp business", "telegram", "instagram", "you")
-
-    fun isSensitiveOrRiskyMessage(text: String?): Boolean {
-        val clean = sanitizeText(text)
-        if (clean.isBlank()) return false
-        val lower = clean.lowercase(Locale.ROOT)
-        if (SENSITIVE_KEYWORDS.any { keyword ->
-                val escaped = Regex.escape(keyword)
-                Regex("(?<![\\p{L}\\p{N}])$escaped(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
-                    .containsMatchIn(lower)
-            }
-        ) {
-            return true
-        }
-        return CURRENCY_ASK_REGEX.containsMatchIn(lower)
-    }
 
     /** True inside the quiet window, which may run past midnight. */
     fun inQuietHours(hour: Int, start: Int, end: Int): Boolean =

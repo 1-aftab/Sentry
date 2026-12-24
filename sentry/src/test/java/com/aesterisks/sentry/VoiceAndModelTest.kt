@@ -56,7 +56,7 @@ class VoiceAndModelTest {
         for (model in listOf("gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-4-hydrogen", "gemini-helium", "gemini-3.1-pro-preview")) {
             assertNull(model, GeminiModels.skipThinking(model))
         }
-        val plain = JSONObject(ReplyPrompt.payload("hi", null)).getJSONObject("generationConfig")
+        val plain = JSONObject(ReplyPrompt.payload(ReplyPrompt.Prompt("rules", "hi"), null)).getJSONObject("generationConfig")
         assertFalse(plain.has("thinkingConfig"))
     }
 }

@@ -14,6 +14,21 @@ object OwnerProfile {
     /** A message someone sent and how the owner answered it. [message] can be empty for a loose sample. */
     data class Example(val message: String, val reply: String)
 
+    /** Used in deflection lines, in groups to notice messages for the owner, and by the AI. */
+    val name: String get() = SentryAutoReplyHelper.sanitizeText(SentryPreferences.ownerName.value)
+
+    /** Sent when someone asks something personal. "{name}" becomes the owner's name. */
+    val DEFLECT_LINES = """
+        That's personal, so {name} will answer you directly. I'm {name}'s AI agent.
+        Not something I can answer. That's for {name}. I'm {name}'s AI agent and handle the rest.
+        {name} will take that one personally. I'm {name}'s AI agent, so ask me anything else!
+    """.trimIndent()
+
+    fun deflectLines(text: String = SentryPreferences.deflectLines.value): List<String> =
+        text.lines().map(SentryAutoReplyHelper::sanitizeText).filter { it.isNotEmpty() }
+            .ifEmpty { DEFLECT_LINES.lines() }
+            .map { it.replace("{name}", name.ifEmpty { "the owner" }, ignoreCase = true).take(300).replaceFirstChar(Char::uppercase) }
+
     val about: String get() = SentryPreferences.aiPersona.value.trim().take(ABOUT_MAX)
 
     val examples: List<Example> get() = parseExamples(SentryPreferences.examplePairs.value)
