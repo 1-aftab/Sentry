@@ -23,11 +23,11 @@ class RealModelTest {
         for (attempt in 1..3) {
             val started = System.currentTimeMillis()
             val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent").openConnection() as HttpURLConnection
-            c.requestMethod = "POST"; c.doOutput = true; c.readTimeout = 40_000
+            c.requestMethod = "POST"; c.doOutput = true; c.readTimeout = 12_000
             c.setRequestProperty("Content-Type", "application/json")
             c.setRequestProperty("x-goog-api-key", System.getenv("GEMINI_API_KEY").trim())
             c.outputStream.use { it.write(ReplyPrompt.payload(prompt, GeminiModels.skipThinking(model)).toByteArray()) }
-            val code = c.responseCode
+            val code = try { c.responseCode } catch (e: java.io.IOException) { line = "too slow"; continue }
             if (code != 200) {
                 line = "HTTP $code ${c.errorStream?.readBytes()?.decodeToString()?.replace(Regex("\\s+"), " ")?.take(300)}"
                 Thread.sleep(20_000); continue
