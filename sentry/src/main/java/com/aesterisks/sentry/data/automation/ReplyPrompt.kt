@@ -97,9 +97,9 @@ object ReplyPrompt {
         if (custom.isNotBlank()) append("Extra instructions: ").append(custom).append('\n')
     }
 
-    fun payload(prompt: String, disableThinking: Boolean): String {
-        val config = JSONObject().put("temperature", 0.85).put("maxOutputTokens", 512)
-        if (disableThinking) config.put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+    fun payload(prompt: String, thinking: JSONObject?): String {
+        val config = JSONObject().put("temperature", 0.85).put("maxOutputTokens", 2_048)
+        if (thinking != null) config.put("thinkingConfig", thinking)
         val parts = JSONArray().put(JSONObject().put("text", prompt))
         return JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("parts", parts)))

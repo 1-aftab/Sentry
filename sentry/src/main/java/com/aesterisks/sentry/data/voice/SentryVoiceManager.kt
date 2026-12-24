@@ -1,10 +1,12 @@
 package com.aesterisks.sentry.data.voice
 
+import android.annotation.SuppressLint
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
 import android.util.Log
 import com.aesterisks.sentry.data.activity.ActivityLog
 import com.aesterisks.sentry.data.activity.EventType
@@ -22,11 +24,9 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Live duplex voice call with Gemini — Sentry's slim replacement for Aesterisk's
- * AuraLiveVoiceManager (no phone-control tools, no wake word, no accessibility):
- * 16 kHz mic → WebSocket, 24 kHz model audio → speaker, half-duplex mic gate
- * (mic pauses while the model is audible to avoid echo loops is handled server-side
- * by VAD; local mute is supported).
+ * Live voice call with Gemini: 16 kHz microphone to the WebSocket, 24 kHz answers to the speaker.
+ * Google detects when the caller starts and stops talking, and the phone's echo cancellation keeps
+ * Sentry from hearing itself. Mute sends silence.
  */
 object SentryVoiceManager : GeminiLiveWebSocket.Listener {
 
@@ -51,6 +51,7 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var ws: GeminiLiveWebSocket? = null
     @Volatile private var callCounted = false
+    private val memory = CallMemory()
 
     private val micRunning = AtomicBoolean(false)
     @Volatile private var micMuted = false
@@ -58,7 +59,7 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
 
     private var audioTrack: AudioTrack? = null
     private var playThread: Thread? = null
-    private val playQueue = LinkedBlockingQueue<ByteArray>(256)
+    private val playQueue = LinkedBlockingQueue<ByteArray>()
 
     fun isLive(): Boolean = _phase.value != Phase.IDLE
 
@@ -72,6 +73,7 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
         _lastError.value = null
         _transcript.value = ""
         callCounted = false
+        memory.clear()
         _phase.value = Phase.CONNECTING
         _status.value = "Connecting…"
 
@@ -89,7 +91,10 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
             voiceName = SentryPreferences.voiceVoiceName.value.ifBlank { "Puck" },
             systemPrompt = prompt,
             listener = this,
-        ).also { it.connect(scope) }
+        ).also {
+            it.reconnectContextProvider = memory::context
+            it.connect(scope)
+        }
 
         startMic()
         startPlayback()
@@ -117,49 +122,69 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
 
     private fun startMic() {
         if (!micRunning.compareAndSet(false, true)) return
-        micThread = Thread {
-            val minBuf = AudioRecord.getMinBufferSize(
-                MIC_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
-            )
-            val bufSize = maxOf(minBuf, 3200)
-            val record = try {
-                AudioRecord(
-                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                    MIC_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize
-                )
-            } catch (e: SecurityException) {
-                _lastError.value = "Microphone permission missing — grant it in Android settings."
-                _phase.value = Phase.IDLE
-                micRunning.set(false)
+        val thread = Thread {
+            val record = openMic()
+            if (micThread !== Thread.currentThread()) {
+                // The call ended while the microphone was still opening.
+                runCatching { record?.stop() }
+                record?.release()
                 return@Thread
             }
-            if (record.state != AudioRecord.STATE_INITIALIZED) {
-                _lastError.value = "Could not open the microphone."
-                _phase.value = Phase.IDLE
-                micRunning.set(false)
-                record.release()
+            if (record == null) {
+                micFailed("Could not open the microphone. Another app may be using it, or Sentry has no microphone permission.")
                 return@Thread
             }
+            val echo = runCatching {
+                if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(record.audioSessionId)?.also { it.enabled = true } else null
+            }.getOrNull()
             Log.i(TAG, "mic started")
-            record.startRecording()
-            val buf = ByteArray(bufSize)
+            val buf = ByteArray(record.bufferSizeInFrames.coerceIn(1_600, 8_000) * 2)
+            var lost = false
             try {
-                while (micRunning.get()) {
+                while (micRunning.get() && micThread === Thread.currentThread()) {
                     val n = record.read(buf, 0, buf.size)
-                    if (n > 0 && !micMuted && ws != null) {
-                        ws?.sendAudioChunk(buf.copyOf(n))
+                    if (n < 0) {
+                        lost = true
+                        break
                     }
+                    // Muted calls send silence. Google hangs up on a call that sends nothing for two minutes.
+                    if (n > 0) ws?.sendAudioChunk(if (micMuted) ByteArray(n) else buf.copyOf(n))
                 }
             } finally {
+                runCatching { echo?.release() }
                 runCatching { record.stop() }
                 record.release()
                 Log.i(TAG, "mic stopped")
             }
+            if (lost && micThread === Thread.currentThread()) micFailed("The microphone stopped working, so the call ended.")
         }.apply {
             isDaemon = true
             name = "sentry-mic"
-            start()
         }
+        micThread = thread
+        thread.start()
+    }
+
+    /** A recording microphone, or null. The first choice removes the echo of Sentry's own voice. */
+    @SuppressLint("MissingPermission")
+    private fun openMic(): AudioRecord? {
+        val minBuf = AudioRecord.getMinBufferSize(MIC_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        for (source in intArrayOf(MediaRecorder.AudioSource.VOICE_COMMUNICATION, MediaRecorder.AudioSource.VOICE_RECOGNITION)) {
+            val record = runCatching {
+                AudioRecord(source, MIC_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, 3_200))
+            }.onFailure { Log.w(TAG, "mic: ${it.message}") }.getOrNull() ?: continue
+            runCatching { if (record.state == AudioRecord.STATE_INITIALIZED) record.startRecording() }
+            if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) return record
+            record.release()
+        }
+        return null
+    }
+
+    /** Ends the call, so the connection to Google is closed too, and says why. */
+    private fun micFailed(message: String) {
+        Log.e(TAG, message)
+        stopCall()
+        _lastError.value = message
     }
 
     private fun stopMic() {
@@ -172,7 +197,7 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
 
     private fun startPlayback() {
         playQueue.clear()
-        playThread = Thread {
+        val thread = Thread {
             val minBuf = AudioTrack.getMinBufferSize(
                 PLAY_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT
             )
@@ -215,8 +240,9 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
         }.apply {
             isDaemon = true
             name = "sentry-play"
-            start()
         }
+        playThread = thread
+        thread.start()
     }
 
     private fun stopPlayback() {
@@ -256,25 +282,26 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
 
     override fun onAudioDataReceived(pcmData: ByteArray) {
         if (pcmData.isEmpty()) return
-        playQueue.offer(pcmData) // drop oldest-load if the queue is full
+        playQueue.offer(pcmData)
     }
 
     override fun onAssistantTextReceived(textChunk: String) {
         if (ThoughtLeakFilter.isPureThoughtLeakChunk(textChunk)) return
         val clean = ThoughtLeakFilter.sanitizeVoiceTranscript(textChunk)
-        if (clean.isBlank()) return
-        _transcript.value = (_transcript.value + clean).takeLast(1200)
+        // The filter trims, but the spaces around a piece separate it from its neighbours.
+        memory.add(fromCaller = false, if (clean == textChunk.trim()) textChunk else " $clean ")
+        _transcript.value = memory.transcript()
     }
 
     override fun onUserTextReceived(textChunk: String) {
-        // user side of the duplex transcript — shown for context
-        if (textChunk.isBlank()) return
-        _transcript.value = (_transcript.value + "\nYOU: " + textChunk.trim()).takeLast(1200)
+        memory.add(fromCaller = true, textChunk)
+        _transcript.value = memory.transcript()
     }
 
     override fun onInterrupted() {
         playQueue.clear()
-        runCatching { audioTrack?.flush() }
+        // Only a paused track can be emptied.
+        audioTrack?.let { track -> runCatching { track.pause(); track.flush(); track.play() } }
     }
 
     override fun onTurnCompleted() {
@@ -285,10 +312,5 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
         Log.e(TAG, "ws error fatal=$isFatal code=$errorCode msg=$message")
         if (isFatal) stopCall()
         _lastError.value = message
-    }
-
-    override fun onToolCall(callId: String, name: String, args: org.json.JSONObject) {
-        // Sentry has no phone-control tools — reject politely so the model adapts.
-        ws?.sendToolResponse(callId, name, org.json.JSONObject().put("ok", false).put("error", "not available"))
     }
 }
