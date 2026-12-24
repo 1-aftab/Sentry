@@ -2,6 +2,7 @@ package com.aesterisks.sentry.data.activity
 
 import android.content.Context
 import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -76,6 +77,10 @@ class ActivityEvent(
     /** Encrypted with [SecretBox]. */
     val reply: ByteArray? = null,
     val reviewedAt: Long? = null,
+    /** How long an AI request took, or a reply from arrival to sending. 0 when it wasn't measured. */
+    @ColumnInfo(defaultValue = "0") val tookMs: Long = 0,
+    /** Which AI providers were asked for this reply and how long each took. */
+    @ColumnInfo(defaultValue = "") val trace: String = "",
 )
 
 /** Conversation memory for auto-replies. One row per message, separated by [chatKey]. */
@@ -274,10 +279,10 @@ abstract class ActivityDao {
         ActivityEvent::class, ChatMessageRow::class, Total::class,
         QuotaLimit::class, DailyReportRow::class, PendingMessage::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    // 2 adds pending_messages.
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    // 2 adds pending_messages, 3 adds the times of requests and replies.
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class ActivityDb : RoomDatabase() {
     abstract fun dao(): ActivityDao

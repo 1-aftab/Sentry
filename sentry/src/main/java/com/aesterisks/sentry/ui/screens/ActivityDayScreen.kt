@@ -33,6 +33,7 @@ import com.aesterisks.sentry.data.activity.EventType
 import com.aesterisks.sentry.data.activity.Outcome
 import com.aesterisks.sentry.data.activity.QuotaClock
 import com.aesterisks.sentry.data.activity.SecretBox
+import com.aesterisks.sentry.data.ai.ReplyAi
 import com.aesterisks.sentry.theme.Ink
 import com.aesterisks.sentry.ui.components.JDialog
 import com.aesterisks.sentry.ui.components.JDivider
@@ -210,8 +211,9 @@ private fun eventDetail(e: ActivityEvent): String {
                 Outcome.CANCELLED -> "stopped, ${e.reason}"
                 else -> "failed, ${e.reason}"
             },
+            if (e.tookMs > 0) ReplyAi.seconds(e.tookMs) else "",
         )
-        else -> listOf(e.reason, e.model)
+        else -> listOf(e.reason, e.model, if (e.tookMs > 0) "in ${ReplyAi.seconds(e.tookMs)}" else "")
     }
     return (listOf(e.platform) + details).filter { it.isNotBlank() }.joinToString(" · ")
 }

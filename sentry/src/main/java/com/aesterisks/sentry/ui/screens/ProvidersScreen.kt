@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aesterisks.sentry.data.ai.AiProvider
+import com.aesterisks.sentry.data.ai.Health
 import com.aesterisks.sentry.data.ai.Providers
 import com.aesterisks.sentry.data.ai.ReplyAi
 import com.aesterisks.sentry.data.prefs.SentryPreferences
@@ -57,7 +58,7 @@ fun ProvidersScreen() {
             RowCard {
                 providers.forEachIndexed { i, p ->
                     if (i > 0) JDivider()
-                    PlainRow("${i + 1}. ${p.name.ifBlank { "Unnamed" }}", stateOf(p)) { SentryNav.open(SubScreen.Provider(p.id)) }
+                    PlainRow("${i + 1}. ${p.name.ifBlank { "Unnamed" }}", stateOf(p, resting(p))) { SentryNav.open(SubScreen.Provider(p.id)) }
                 }
             }
         }
@@ -81,9 +82,17 @@ fun ProvidersScreen() {
     }
 }
 
-private fun stateOf(p: AiProvider): String = when {
+/** Follows limits and failures while the screen is open. */
+@Composable
+private fun resting(p: AiProvider): Health.Rest? {
+    Health.shared.changes.collectAsState().value
+    return Health.shared.rest(p.tag)
+}
+
+private fun stateOf(p: AiProvider, rest: Health.Rest? = null): String = when {
     !p.on -> "Off"
     !p.ready -> "Not finished"
+    rest != null -> "Skipped until ${clockTime(rest.until)}"
     else -> "On"
 }
 
@@ -105,6 +114,9 @@ fun ProviderScreen(id: String) {
         JCard {
             JSwitch("Use this provider", stateOf(provider).takeIf { provider.on && !provider.ready }?.let { "Add the address, key and model first" }, provider.on) {
                 Providers.update(provider.copy(on = it))
+            }
+            resting(provider)?.let {
+                Text("Skipped until ${clockTime(it.until)}: ${it.reason}", color = Ink.warning, fontSize = 13.sp)
             }
             JField("Name", provider.name) { Providers.update(provider.copy(name = it.take(30))) }
             JField("Address", provider.baseUrl, placeholder = "https://api.example.com/v1") {

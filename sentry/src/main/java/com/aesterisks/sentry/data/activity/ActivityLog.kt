@@ -66,6 +66,8 @@ object ActivityLog {
         content: String? = null,
         reply: String? = null,
         total: String? = null,
+        tookMs: Long = 0,
+        trace: String = "",
     ) {
         runCatching {
             awaitReady()
@@ -86,6 +88,8 @@ object ActivityLog {
                     attempt = attempt,
                     content = content?.let(SecretBox::encrypt),
                     reply = reply?.let(SecretBox::encrypt),
+                    tookMs = tookMs,
+                    trace = trace,
                 ),
                 total,
             )
