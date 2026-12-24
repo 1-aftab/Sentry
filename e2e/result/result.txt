@@ -1,0 +1,194 @@
+Performing Streamed Install
+Success
+ Performing Streamed Install
+Success
+ Performing Streamed Install
+Success
+ Performing Streamed Install
+Success
+
+Performing Streamed Install
+Success
+
+PASS legacy totals 
+PASS key moved to its own file 
+PASS old queue and pause removed 
+PASS settings moved 
+PASS database upgraded 
+PASS today starts at zero 
+PASS nothing answered from before switch-on 
+PASS two chats, one reply each 
+PASS chats never mix 
+PASS quick texts get one reply 
+PASS one request with all texts 
+PASS memory used 
+PASS several texts in one notification 
+PASS repost gets no reply 
+PASS exact exclude 
+PASS excluded text not sent to AI 
+PASS personal question shielded 
+PASS bhai gets AI 
+PASS otp no reply 
+PASS hidden or blocked message recorded 
+PASS otp never sent to AI 
+PASS harmless police message answered 
+PASS emergency: no reply, owner alerted 
+PASS unreadable answer: nothing sent, owner told 
+PASS promise never sent 
+PASS opening the chat does not stop the reply 
+PASS no pause after opening 
+PASS own reply does not pause 
+PASS instagram answered in instagram 
+PASS whatsapp never opened 
+PASS instagram answered again 
+PASS instagram memory 
+PASS both apps at once 0 
+PASS apps never mix 0 
+PASS both apps at once 1 
+PASS apps never mix 1 
+PASS both apps at once 2 
+PASS apps never mix 2 
+PASS instagram removing its notification does not stop the reply 
+PASS instagram keeps answering 
+PASS instagram plain title 
+PASS instagram plain title again 
+PASS no chat with myself 
+PASS instagram group ignored 
+PASS no reply loops 
+PASS undirected group ignored 
+PASS mention answered 
+PASS private chat not used in group 
+PASS excluded person ignored in group 
+PASS mention of someone else ignored 
+PASS restart: no duplicate replies 
+PASS restart: missed message answered 
+PASS instagram still works after restart 
+PASS private chat not listed as group 
+PASS stops using a model after its daily limit 
+PASS limit learned 
+PASS nothing sent when Gemini is down, owner told 
+   (81907, 'api_request', 'Neha', '', 'ok', 'gemini-3.5-flash-lite')
+   (81907, 'ai_reply', 'Neha', '', '', 'gemini-3.5-flash-lite')
+   (81907, 'auto_sent', 'Neha', '', '', '')
+   (81907, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash-lite')
+   (81907, 'ai_reply', 'Amit', '', '', 'gemini-3.5-flash-lite')
+   (81907, 'auto_sent', 'Amit', '', '', '')
+   (81917, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash-lite')
+   (81917, 'ai_reply', 'Amit', '', '', 'gemini-3.5-flash-lite')
+   (81917, 'auto_sent', 'Amit', '', '', '')
+   (81929, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash-lite')
+   (81929, 'ai_reply', 'Amit', '', '', 'gemini-3.5-flash-lite')
+   (81929, 'auto_sent', 'Amit', '', '', '')
+   (81941, 'skipped', 'Rahul', 'On your exclude list', '', '')
+   (81942, 'api_request', 'Rahul Sharma', '', 'ok', 'gemini-3.5-flash-lite')
+   (81943, 'ai_reply', 'Rahul Sharma', '', '', 'gemini-3.5-flash-lite')
+   (81943, 'auto_sent', 'Rahul Sharma', '', '', '')
+   (81948, 'skipped', 'Unknown sender', 'Android hid the text because it may contain a code', '', '')
+   (81949, 'api_request', 'Dev', '', 'ok', 'gemini-3.5-flash-lite')
+   (81949, 'flagged', 'Dev', 'test reason', '', '')
+   (81949, 'safety_reply', 'Dev', 'test reason', '', 'gemini-3.5-flash-lite')
+   (81949, 'api_request', 'Sam', '', 'ok', 'gemini-3.5-flash-lite')
+   (81949, 'ai_reply', 'Sam', '', '', 'gemini-3.5-flash-lite')
+   (81949, 'auto_sent', 'Sam', '', '', '')
+   (81957, 'api_request', 'Movie', '', 'ok', 'gemini-3.5-flash-lite')
+   (81957, 'ai_reply', 'Movie', '', '', 'gemini-3.5-flash-lite')
+   (81957, 'auto_sent', 'Movie', '', '', '')
+   (81957, 'api_request', 'Sis', '', 'ok', 'gemini-3.5-flash-lite')
+   (81957, 'flagged', 'Sis', 'test reason', '', '')
+   (81957, 'safety_blocked', 'Sis', 'test reason', '', '')
+   (81957, 'api_request', 'Money', '', 'ok', 'gemini-3.5-flash-lite')
+   (81957, 'send_failed', 'Money', "The AI's reply promised money", '', '')
+   (81957, 'api_request', 'Odd', '', 'ok', 'gemini-3.5-flash-lite')
+   (81958, 'send_failed', 'Odd', "Gemini's answer could not be read", '', '')
+   (81967, 'api_request', 'Leo', '', 'ok', 'gemini-3.5-flash-lite')
+   (81967, 'ai_reply', 'Leo', '', '', 'gemini-3.5-flash-lite')
+   (81967, 'auto_sent', 'Leo', '', '', '')
+   (81975, 'api_request', 'Leo', '', 'ok', 'gemini-3.5-flash-lite')
+   (81975, 'ai_reply', 'Leo', '', '', 'gemini-3.5-flash-lite')
+   (81975, 'auto_sent', 'Leo', '', '', '')
+   (81981, 'api_request', 'Mia', '', 'ok', 'gemini-3.5-flash-lite')
+   (81981, 'ai_reply', 'Mia', '', '', 'gemini-3.5-flash-lite')
+   (81981, 'auto_sent', 'Mia', '', '', '')
+   (81988, 'api_request', 'Mia', '', 'ok', 'gemini-3.5-flash-lite')
+   (81988, 'ai_reply', 'Mia', '', '', 'gemini-3.5-flash-lite')
+   (81988, 'auto_sent', 'Mia', '', '', '')
+   (81995, 'api_request', 'Insta Friend', '', 'ok', 'gemini-3.5-flash-lite')
+   (81995, 'ai_reply', 'Insta Friend', '', '', 'gemini-3.5-flash-lite')
+   (82002, 'api_request', 'Insta Friend', '', 'ok', 'gemini-3.5-flash-lite')
+   (82002, 'ai_reply', 'Insta Friend', '', '', 'gemini-3.5-flash-lite')
+   (82009, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash-lite')
+   (82009, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash-lite')
+   (82010, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash-lite')
+   (82010, 'auto_sent', 'Tara', '', '', '')
+   (82010, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash-lite')
+   (82018, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash-lite')
+   (82018, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash-lite')
+   (82018, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash-lite')
+   (82018, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash-lite')
+   (82018, 'auto_sent', 'Tara', '', '', '')
+   (82026, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash-lite')
+   (82026, 'api_request', 'Tara', '', 'ok', 'gemini-3.5-flash-lite')
+   (82026, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash-lite')
+   (82026, 'ai_reply', 'Tara', '', '', 'gemini-3.5-flash-lite')
+   (82026, 'auto_sent', 'Tara', '', '', '')
+   (82034, 'api_request', 'Omar', '', 'ok', 'gemini-3.5-flash-lite')
+   (82034, 'ai_reply', 'Omar', '', '', 'gemini-3.5-flash-lite')
+   (82042, 'api_request', 'Omar', '', 'ok', 'gemini-3.5-flash-lite')
+   (82042, 'ai_reply', 'Omar', '', '', 'gemini-3.5-flash-lite')
+   (82049, 'api_request', 'Pia', '', 'ok', 'gemini-3.5-flash-lite')
+   (82050, 'ai_reply', 'Pia', '', '', 'gemini-3.5-flash-lite')
+   (82057, 'api_request', 'Pia', '', 'ok', 'gemini-3.5-flash-lite')
+   (82057, 'ai_reply', 'Pia', '', '', 'gemini-3.5-flash-lite')
+   (82062, 'skipped', 'Amit', "Group message that doesn't mention you", '', '')
+   (82076, 'skipped', 'Amit', "Group message that doesn't mention you", '', '')
+   (82083, 'api_request', 'Amit', '', 'ok', 'gemini-3.5-flash-lite')
+   (82083, 'ai_reply', 'Amit in Class 12', '', '', 'gemini-3.5-flash-lite')
+   (82083, 'auto_sent', 'Amit in Class 12', '', '', '')
+   (82088, 'skipped', 'Rahul', 'On your exclude list', '', '')
+   (82095, 'skipped', 'Amit', "Group message that doesn't mention you", '', '')
+   (82107, 'api_request', 'Late', '', 'ok', 'gemini-3.5-flash-lite')
+   (82107, 'ai_reply', 'Late', '', '', 'gemini-3.5-flash-lite')
+   (82107, 'auto_sent', 'Late', '', '', '')
+   (82123, 'api_request', 'Pia', '', 'ok', 'gemini-3.5-flash-lite')
+   (82123, 'ai_reply', 'Pia', '', '', 'gemini-3.5-flash-lite')
+   (82130, 'api_request', 'Amit', 'daily limit reached', 'failed', 'gemini-3.5-flash-lite')
+   (82131, 'api_request', 'Amit', '', 'ok', 'gemini-3.6-flash')
+   (82131, 'ai_reply', 'Amit', '', '', 'gemini-3.6-flash')
+   (82131, 'auto_sent', 'Amit', '', '', '')
+   (82138, 'api_request', 'Amit', '', 'ok', 'gemini-3.6-flash')
+   (82138, 'ai_reply', 'Amit', '', '', 'gemini-3.6-flash')
+   (82138, 'auto_sent', 'Amit', '', '', '')
+   (82146, 'api_request', 'Zed', 'HTTP 500', 'failed', 'gemini-3.6-flash')
+   (82147, 'api_request', 'Zed', 'HTTP 500', 'failed', 'gemini-flash-lite-latest')
+   (82147, 'send_failed', 'Zed', 'Gemini: HTTP 500', '', '')
+PASS ignored group messages listed 
+{'ai_reply': 28, 'api_request': 35, 'auto_sent': 18, 'flagged': 2, 'safety_blocked': 1, 'safety_reply': 1, 'send_failed': 3, 'skipped': 6}
+PASS events match reality 
+PASS every request recorded 
+PASS all-time total grew 
+FAIL text is encrypted 
+killed after 0.3 replies 1 told True
+PASS killed after 0.3: answered once or told 
+killed after 0.9 replies 0 told True
+PASS killed after 0.9: answered once or told 
+killed after 1.5 replies 0 told True
+PASS killed after 1.5: answered once or told 
+killed after 2.1 replies 0 told True
+PASS killed after 2.1: answered once or told 
+killed after 2.4 replies 0 told True
+PASS killed after 2.4: answered once or told 
+killed after 2.7 replies 0 told True
+PASS killed after 2.7: answered once or told 
+killed after 3.2 replies 0 told True
+PASS killed after 3.2: answered once or told 
+FAIL nothing left waiting [('KillB', 0), ('KillD', 0), ('KillC', 0)]
+PASS hourly limit 
+PASS discord private chat answered, channel ignored 
+Traceback (most recent call last):
+  File "/home/runner/work/Sentry/Sentry/e2e/run.py", line 152, in <module>
+    check('one report',db('select count(*) from daily_reports')[0][0]>=1 and notes()==1,(db('select * from daily_reports'),notes()))
+                       ~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/Sentry/Sentry/e2e/run.py", line 18, in db
+    c=sqlite3.connect('db/sentry_activity.db'); r=c.execute(q).fetchall(); c.close(); return r
+                                                  ~~~~~~~~~^^^
+sqlite3.OperationalError: no such table: daily_reports

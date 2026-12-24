@@ -1,0 +1,8 @@
+               total        used        free      shared  buff/cache   available
+Mem:            7931         919        3646          51        3714        7012
+Swap:           3071           0        3071
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root        72G   44G   29G  61% /
+List of devices attached
+emulator-5554	offline
+
