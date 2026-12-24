@@ -146,7 +146,7 @@ cd Sentry
 
 The APK is written to `sentry/build/outputs/apk/debug/`. It is signed with your own debug key, so it can't be installed over an official release. It installs next to it as **Sentry Debug**.
 
-The debug build also has a **Notification check** app icon. It shows every field of the notifications Sentry supports and whether they have a reply button. It is not part of the released app.
+The debug build also has a **Notification check** app icon. It shows every field of the notifications Sentry supports and whether they have a reply button. It is not part of the released app. Each version has it as a separate pre-release, `v1.7.1-debug` for example.
 
 <details>
 <summary><b>Releasing a new version (maintainer)</b></summary>
