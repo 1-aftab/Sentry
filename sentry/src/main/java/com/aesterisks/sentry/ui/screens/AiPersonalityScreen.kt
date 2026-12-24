@@ -23,22 +23,25 @@ import androidx.compose.ui.unit.dp
 import com.aesterisks.sentry.data.gemini.GeminiApi
 import com.aesterisks.sentry.data.gemini.GeminiModels
 import kotlinx.coroutines.launch
+import com.aesterisks.sentry.data.prefs.OwnerProfile
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.ui.components.JCard
 import com.aesterisks.sentry.ui.components.JExpander
 import com.aesterisks.sentry.ui.components.JField
 import com.aesterisks.sentry.ui.components.JHint
 import com.aesterisks.sentry.ui.components.JSwitch
+import com.aesterisks.sentry.ui.components.PlainRow
 import com.aesterisks.sentry.ui.components.SectionLabel
 import com.aesterisks.sentry.ui.components.SubScreenScaffold
 import com.aesterisks.sentry.ui.nav.SentryNav
+import com.aesterisks.sentry.ui.nav.SubScreen
 
 /** AI provider key, personality, tone and writing style. */
 @Composable
 fun AiPersonalityScreen() {
     val apiKey by SentryPreferences.liveApiKey.state.collectAsState()
     val persona by SentryPreferences.aiPersona.state.collectAsState()
-    val styleExamples by SentryPreferences.styleExamples.state.collectAsState()
+    val examples by SentryPreferences.examplePairs.state.collectAsState()
     val voiceName by SentryPreferences.voiceVoiceName.state.collectAsState()
     val behaviour by SentryPreferences.personalityText.state.collectAsState()
     val style by SentryPreferences.commStyle.state.collectAsState()
@@ -64,10 +67,13 @@ fun AiPersonalityScreen() {
 
         SectionLabel("PERSONALITY")
         JCard {
-            JField("About you (facts the AI may use)", persona) {
-                SentryPreferences.aiPersona.set(it.take(300))
+            JField("About me", persona, singleLine = false) {
+                SentryPreferences.aiPersona.set(it.take(OwnerProfile.ABOUT_MAX))
             }
-            JHint("Truth-sheet: “single, college student, lives in Jammu” — never invented.")
+            JHint(
+                "${persona.length} of ${OwnerProfile.ABOUT_MAX} characters. Write 300 to 500 words about yourself. Replies, " +
+                    "Chat and voice calls use it, so leave out anything your contacts shouldn't know.",
+            )
         }
 
         SectionLabel("BEHAVIOUR")
@@ -186,12 +192,9 @@ fun AiPersonalityScreen() {
 
         SectionLabel("WRITING STYLE")
         JCard {
-            JField(
-                "Paste 3-5 of your real replies",
-                styleExamples,
-                singleLine = false,
-            ) { SentryPreferences.styleExamples.set(it.take(600)) }
-            JHint("The AI imitates these when drafting. Blank = its own style.")
+            PlainRow("Example replies", "${OwnerProfile.parseExamples(examples).size} of ${OwnerProfile.EXAMPLES_MAX}") {
+                SentryNav.open(SubScreen.Examples)
+            }
         }
 
         JExpander(title = "Advanced — voice name") {

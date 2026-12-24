@@ -13,6 +13,7 @@ import com.aesterisks.sentry.data.activity.EventType
 import com.aesterisks.sentry.data.gemini.GeminiModels
 import com.aesterisks.sentry.data.live.GeminiLiveWebSocket
 import com.aesterisks.sentry.data.prompt.ThoughtLeakFilter
+import com.aesterisks.sentry.data.prefs.OwnerProfile
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,12 +78,11 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
         _phase.value = Phase.CONNECTING
         _status.value = "Connecting…"
 
-        val persona = SentryPreferences.aiPersona.value.trim().take(300)
         val prompt = buildString {
             append("You are Sentry, a helpful voice assistant on the owner's phone. ")
             append("Speak naturally and briefly, in the owner's language (Hinglish or English). ")
-            if (persona.isNotBlank()) append("About the owner: $persona. ")
-            append("Never read out internal reasoning or meta-commentary.")
+            append("Never read out internal reasoning or meta-commentary.\n")
+            append(OwnerProfile.forPrompt())
         }
 
         ws = GeminiLiveWebSocket(

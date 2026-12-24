@@ -15,6 +15,7 @@ sealed interface SubScreen {
     data object SettingsHub : SubScreen
     data object General : SubScreen
     data object AiPersonality : SubScreen
+    data object Examples : SubScreen
     data object SystemAuth : SubScreen
     data object DataBackup : SubScreen
     data object About : SubScreen

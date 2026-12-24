@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aesterisks.sentry.data.automation.SentryAutoReplyHelper
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.theme.Ink
 import com.aesterisks.sentry.ui.components.JCard
@@ -79,11 +80,15 @@ private fun NotesCard() {
             noteField = it
         }
         ApprovalButton("Save note") {
-            val key = nameField.trim().lowercase()
+            val key = nameField.trim()
             if (key.isNotBlank() && noteField.isNotBlank()) {
                 val obj = notes ?: JSONObject()
+                // The same person can be saved under a slightly different spelling.
+                obj.keys().asSequence().toList().filter { SentryAutoReplyHelper.isListed(listOf(it), key) }.forEach(obj::remove)
                 obj.put(key, noteField.trim().take(300))
                 SentryPreferences.contactNotes.set(obj.toString())
+                nameField = ""
+                noteField = ""
             }
         }
         if (notes != null && notes.length() > 0) {
@@ -107,7 +112,7 @@ private fun NotesCard() {
                 }
             }
         } else {
-            JHint("Saved notes are injected into every AI draft for that person.")
+            JHint("Notes are used in private chats with that person, never in groups.")
         }
     }
 }

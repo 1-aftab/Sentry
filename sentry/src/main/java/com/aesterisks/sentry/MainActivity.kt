@@ -63,6 +63,7 @@ import com.aesterisks.sentry.ui.screens.ChatHistoryScreen
 import com.aesterisks.sentry.ui.screens.ChatScreen
 import com.aesterisks.sentry.ui.screens.DataBackupScreen
 import com.aesterisks.sentry.ui.screens.DashboardScreen
+import com.aesterisks.sentry.ui.screens.ExamplesScreen
 import com.aesterisks.sentry.ui.screens.GeneralScreen
 import com.aesterisks.sentry.ui.screens.LiveFeedScreen
 import com.aesterisks.sentry.ui.screens.SchedulesCooldownScreen
@@ -183,6 +184,7 @@ private fun SubScreenContent(sub: SubScreen) {
         SubScreen.SettingsHub -> SettingsHubScreen()
         SubScreen.General -> GeneralScreen()
         SubScreen.AiPersonality -> AiPersonalityScreen()
+        SubScreen.Examples -> ExamplesScreen()
         SubScreen.SystemAuth -> SystemAuthScreen()
         SubScreen.DataBackup -> DataBackupScreen()
         SubScreen.About -> AboutScreen()

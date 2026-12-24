@@ -81,6 +81,7 @@ object SentryPreferences {
         // Settings from older versions. The old approval queue held message text in plain form.
         val stale = OLD_KEYS.filter(p::contains)
         if (stale.isNotEmpty()) p.edit().apply { stale.forEach(::remove) }.apply()
+        convertOldSettings()
         val now = System.currentTimeMillis()
         if (ignoreBefore.value == 0L) ignoreBefore.set(now)
         if (reportSince.value == 0L) reportSince.set(now)
@@ -91,6 +92,16 @@ object SentryPreferences {
         val old = from.getString("live_api_key", null) ?: return
         if (to.contains("live_api_key") || to.edit().putString("live_api_key", old).commit()) {
             from.edit().remove("live_api_key").commit()
+        }
+    }
+
+    /** Moves settings of older versions to where they are now. Also runs after restoring an old backup. */
+    private fun convertOldSettings() {
+        if (styleExamples.value.isNotBlank()) {
+            if (OwnerProfile.examples.isEmpty()) {
+                examplePairs.set(OwnerProfile.saveExamples(OwnerProfile.examplesFromText(styleExamples.value)))
+            }
+            styleExamples.set("")
         }
     }
 
@@ -130,8 +141,10 @@ object SentryPreferences {
     val fallback2 = pref("fallback_2", "")
     val fallback3 = pref("fallback_3", "")
     val fallback4 = pref("fallback_4", "")
-    /** Style examples: a few of the user's real replies, used as few-shot in the prompt. */
-    val styleExamples = pref("style_examples", "")
+    /** Example replies as JSON. See OwnerProfile. */
+    val examplePairs = pref("example_pairs", "[]")
+    /** The examples of versions before 1.7.1. Moved to [examplePairs], then emptied. */
+    private val styleExamples = pref("style_examples", "")
 
     // ---- schedule (quiet hours)
     val scheduleEnabled = pref("schedule_enabled", false)
@@ -258,6 +271,7 @@ object SentryPreferences {
             }
             if (target.restoreRaw(type, v)) n++
         }
+        convertOldSettings()
         return n
     }
 }
