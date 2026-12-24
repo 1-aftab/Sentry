@@ -92,5 +92,6 @@ class QuotaTest {
         assertEquals(10, s.apiRequests)
         assertEquals(6, s.failedAttempts)
         assertEquals("No activity recorded.", DailyReport.summary(DayStats()))
+        assertEquals("1 AI reply · 2 API requests · 1 left for you · 3 not answered", DailyReport.summary(DayStats(aiReplies = 1, apiRequests = 2, safetyBlocked = 1, sendFailed = 3)))
     }
 }

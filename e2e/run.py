@@ -202,7 +202,6 @@ L=f'{P}/{P}.data.automation.SentryNotificationListener'
 adb(f'cmd notification disallow_listener {L}'); check('access alert',wait(lambda:note(46),40)); adb(f'cmd notification allow_listener {L}'); check('access alert clears',wait(lambda:not note(46),40)); n=len(replies()); cmd('Kia','does it work again now?'); check('replies after access is back',wait(lambda:len(to('Kia',n))==1,12))
 def bound(): return 'NotificationListener} (user 0): android.service' in '\n'.join(l for l in adb('dumpsys notification').splitlines() if 'SentryNotificationListener}' in l)
 check('connected before the cut',bound()); adb(f'am broadcast -n {P}/.data.boot.SentryBootReceiver --ez unbind true'); time.sleep(3); check('really disconnected',not bound()); t0=time.time(); n=len(replies()); cmd('Kia','are you connected again?'); check('reconnects and answers what came in meanwhile',wait(lambda:len(to('Kia',n))==1,60),replies()[n:]); print('reconnected after',round(time.time()-t0)); print(sh('adb logcat -d -s SentryGuard SentryNotifListener')[-800:])
-mode('dailyall'); n=len(replies()); cmd('Kia','is the quota finished?'); check('quota alert',wait(lambda:note(48),15)); check('nothing sent at quota, owner told',wait(lambda:told('Not answered: Kia'),8) and not to('Kia',n)); adb('cmd statusbar expand-notifications'); time.sleep(2); shot('quota'); adb('cmd statusbar collapse'); mode('')
 # voice: the real Google server refuses the fake key
 start(); tap('Voice'); shot('voice'); tap('Start call'); time.sleep(12); v=visible(); shot('voiceerror'); print(v); check('voice shows a rejected key',any('API Key' in x or 'API key' in x for x in v) and 'Start call' in v,v)
 # reboot
@@ -212,6 +211,10 @@ for _ in range(60):
     time.sleep(3)
 time.sleep(40); sh('adb root'); time.sleep(4); n=len(replies()); cmd('Amit','after reboot'); time.sleep(15)
 check('works after reboot without opening the app',len(to('Amit',n))==1,(pid(),replies())); check('alarm back after reboot','SentryBootReceiver' in adb('dumpsys alarm'))
+mode('dailyall'); n=len(replies()); cmd('Kia','is the quota finished?'); check('quota alert',wait(lambda:note(48),15)); check('nothing sent at quota, owner told',wait(lambda:told('Not answered: Kia'),8) and not to('Kia',n)); adb('cmd statusbar expand-notifications'); time.sleep(2); shot('quota'); adb('cmd statusbar collapse'); mode('')
+# the notification check of the debug build
+adb('logcat -c'); adb(f'cmd notification allow_listener {P}/{P}.check.NotificationCheckListener'); adb(f'am start -n {P}/.check.NotificationCheckActivity'); time.sleep(6); cmd('Zara','purple elephants',pkg='com.discord'); time.sleep(5); v=visible(); shot('check'); print(v)
+lg=sh('adb logcat -d -s SentryCheck'); check('notification check shows the message',any('Discord: text and reply button found' in x for x in v),v); check('its log hides names and text','xxxxxx xxxxxxxxx' in lg and 'elephants' not in lg and 'Zara' not in lg,lg[-1500:])
 check('no crash','FATAL EXCEPTION' not in sh('adb logcat -d -b crash'),sh('adb logcat -d -b crash')[-3000:])
 if fails: print(sh('adb logcat -d -s SentryAutoReply SentryActivity SentryGemini SentryReport SentryNotifListener AndroidRuntime')[-6000:])
 print('FAILED',fails) if fails else print('ALL PASSED'); sys.exit(bool(fails))

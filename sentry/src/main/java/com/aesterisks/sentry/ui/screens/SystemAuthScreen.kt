@@ -11,18 +11,10 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Accessibility
-import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Contacts
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.Power
-import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -47,7 +39,6 @@ import com.aesterisks.sentry.data.automation.SentryNotificationListener
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.theme.Ink
 import com.aesterisks.sentry.ui.components.JCard
-import com.aesterisks.sentry.ui.components.JDivider
 import com.aesterisks.sentry.ui.components.JHint
 import com.aesterisks.sentry.ui.components.SectionLabel
 import com.aesterisks.sentry.ui.components.StatusPill

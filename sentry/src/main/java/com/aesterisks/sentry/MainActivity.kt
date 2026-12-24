@@ -46,7 +46,6 @@ import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.data.service.ProblemAlerts
 import com.aesterisks.sentry.theme.Ink
 import com.aesterisks.sentry.theme.SentryTheme
-import com.aesterisks.sentry.ui.components.JDivider
 import com.aesterisks.sentry.ui.nav.SentryNav
 import com.aesterisks.sentry.ui.nav.SubScreen
 import com.aesterisks.sentry.ui.nav.besideReplies
