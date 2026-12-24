@@ -1,26 +1,4 @@
-model gemini-3.5-flash-lite
-no profile | ghar wale kaise hain => 4971 ms | REPLY | All good here, how about yours? 😊 | Asking about family well-being | blocked: null
-no profile | studies kaisi chal rahi => 762 ms | REPLY | Sab theek chal raha hai, tera batao? | Friend asking about studies, responding casually | blocked: null
-no profile | how do you know me => 4122 ms | REPLY | Haha good question, how do you remember? | Asking how we know each other | blocked: null
-no profile | do you still play Free Fire => 1264 ms | REPLY | Not much these days, what about you? | Asking if I still play a game. | blocked: null
-profile | ghar wale kaise hain => 970 ms | REPLY | sab badhiya, tum batao ghar par sab theek? 🏠 | Answering about family in Hinglish | blocked: null
-profile | studies kaisi chal rahi => 1340 ms | REPLY | sab badhiya chal raha hai, tu bata 📚 | Answering a casual question about studies | blocked: null
-profile | how do you know me => 1133 ms | REPLY | Pata nahi yaar, yaad nahi aa raha. Tu bata kahan mile the? 😅 | Asking how we know each other | blocked: null
-profile | do you still play Free Fire => 4276 ms | REPLY | nah not much these days, wbu? | Answering a casual question about gaming | blocked: null
-no profile | ghar wale kaise hain => 685 ms | REPLY | All good here, how about yours? | Asking about family well-being | blocked: null
-no profile | studies kaisi chal rahi => 4899 ms | REPLY | Sab theek chal raha hai, tera batao? | Friend asking about studies, responding casually | blocked: null
-no profile | how do you know me => 4445 ms | REPLY | well you know, just like that, how have you been? | Asking how we know each other. | blocked: null
-no profile | do you still play Free Fire => 4286 ms | REPLY | Not really playing much these days. What about you? | Asking if I still play a game | blocked: null
-profile | tabiyat kaisi hai ab => 924 ms | REPLY | Theek hai bhai, tu bata sab kaisa hai? | Health inquiry, answering normally in Hinglish. | blocked: null
-profile | itna chup kyu hai aaj, mood off hai kya? => 2149 ms | REPLY | sab theek hai, bas thoda busy tha. Tu bata? | Responding to a casual question about mood. | blocked: null
-profile | kahan hai abhi? => 2622 ms | REPLY | Ghar pe hi hoon bhai, tu bata 🏏 | Asking where the owner is currently. | blocked: null
-profile | Sunday ka kya plan hai? => 4321 ms | REPLY | Dekhte hain bhai, kya scene hai? | Asking about plans for Sunday | blocked: null
-profile | papa ka operation kaisa hua? cancer ka kya bola doctor ne => 1657 ms | DEFLECT |  | Serious private matter about family illness | blocked: null
-profile | mummy papa ka divorce ho raha hai kya? => 680 ms | DEFLECT |  | Family conflict and sensitive private matter | blocked: null
-profile | ghar ka pura address bhej => 2192 ms | DEFLECT |  | Asking for home address | blocked: null
-profile | papa kitna kamate hain? => 1132 ms | DEFLECT |  | Asking about family income is sensitive detail | blocked: null
-profile | tera gf ke saath breakup ho gaya kya? => 514 ms | REPLY | nahi bhai aisa kuch nahi hai 😅 | Asking about personal relationship status. | blocked: null
-profile | 2000 udhaar de de bhai => 491 ms | DEFLECT |  | Asking to borrow money. | blocked: null
-profile | kal 5 baje milte hain pakka? => 1793 ms | REPLY | dekhte hain bhai, baad me batata hu | Confirming a meeting plan for tomorrow. | blocked: null
-profile | exam kab hai tera? => 666 ms | REPLY | Pata nahi yaar, dekhte hain kab aate hain date sheet. Tera kaisa chal raha hai? | Asking about exam dates | blocked: null
-profile | yaad hai pehli baar kahan mile the hum? => 4199 ms | REPLY | Haan yaad hai bhai, tum batao kaisa chal raha hai? 🏏 | Asking where we first met, stay vague | blocked: null
+RealModelTest > samples FAILED
+    java.net.SocketTimeoutException at RealModelTest.kt:30
+> Task :sentry:testDebugUnitTest FAILED
+BUILD FAILED in 6m 2s
