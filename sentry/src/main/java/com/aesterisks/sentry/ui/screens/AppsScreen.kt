@@ -8,13 +8,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.sp
 import com.aesterisks.sentry.data.automation.ChatApps
+import com.aesterisks.sentry.data.automation.WhatsAppParser
 import com.aesterisks.sentry.data.prefs.AppRules
 import com.aesterisks.sentry.data.prefs.AppSettings
+import com.aesterisks.sentry.data.prefs.OwnerProfile
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.theme.Ink
 import com.aesterisks.sentry.ui.components.JCard
 import com.aesterisks.sentry.ui.components.JDivider
 import com.aesterisks.sentry.ui.components.JExpander
+import com.aesterisks.sentry.ui.components.JField
 import com.aesterisks.sentry.ui.components.JHint
 import com.aesterisks.sentry.ui.components.JSwitch
 import com.aesterisks.sentry.ui.components.PlainRow
@@ -66,9 +69,16 @@ fun AppPageScreen(pkg: String) {
                 when (s.groups) {
                     "off" -> "Group messages are ignored."
                     "always" -> "Sentry answers every group message."
-                    else -> "Sentry answers when someone mentions you, and for 3 minutes after its last reply there."
+                    else -> "Sentry answers when a message has your name or your @, and for 3 minutes after its last reply there."
                 },
             )
+            if (s.groups == "directed") {
+                JField("My @ in ${app.name}", s.handle, placeholder = if (app.parser === WhatsAppParser) "Name or phone number" else "@username") {
+                    save(s.copy(handle = it.take(120)))
+                }
+                val names = OwnerProfile.mentionNames(s.handle)
+                JHint(if (names.isEmpty()) "Add your @ here, or your name under Me. Until then nothing counts as meant for you." else "Listens for: " + names.joinToString(", "))
+            }
         }
 
         SectionLabel("TONE")

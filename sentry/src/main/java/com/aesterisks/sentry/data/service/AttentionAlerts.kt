@@ -22,13 +22,16 @@ object AttentionAlerts {
     private const val ID = 49
 
     /** Emergencies and anything the owner's rules send to them. Always shown. */
-    fun urgent(chatKey: String, packageName: String, sender: String, app: String, reason: String) =
-        show(URGENT, chatKey, packageName, "$sender needs you", "$app: ${reason.ifBlank { "Sentry left this message for you" }}. Sentry did not answer.")
+    fun urgent(chatKey: String, packageName: String, sender: String, app: String, reason: String, maybeSent: Boolean = false) =
+        show(
+            URGENT, chatKey, packageName, "$sender needs you",
+            "$app: ${reason.ifBlank { "Sentry left this message for you" }}." + if (maybeSent) "" else " Sentry did not answer.",
+        )
 
     /** Sentry could not decide or could not send. Part of the "Problem alerts" setting. */
-    fun unanswered(chatKey: String, packageName: String, sender: String, app: String, reason: String) {
+    fun unanswered(chatKey: String, packageName: String, sender: String, app: String, reason: String, maybeSent: Boolean = false) {
         if (!SentryPreferences.problemAlerts.value) return
-        show(UNANSWERED, chatKey, packageName, "Not answered: $sender", "$app: $reason. Nothing was sent.")
+        show(UNANSWERED, chatKey, packageName, (if (maybeSent) "Check your chat: " else "Not answered: ") + sender, "$app: $reason." + if (maybeSent) "" else " Nothing was sent.")
     }
 
     private fun show(channel: String, chatKey: String, packageName: String, title: String, text: String) {

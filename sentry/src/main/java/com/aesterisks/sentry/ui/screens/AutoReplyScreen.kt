@@ -159,7 +159,7 @@ fun AutoReplyScreen() {
         JDivider()
         PlainRow("Flagged sentences") { SentryNav.open(SubScreen.FlaggedSentences) }
         JDivider()
-        PlainRow("Quiet hours", quietHoursLabel()) { SentryNav.open(SubScreen.Schedule) }
+        PlainRow("Quiet hours and limit", quietHoursLabel()) { SentryNav.open(SubScreen.Schedule) }
         JDivider()
         PlainRow("AI replies", if (aiDraft) "On" else "Off") { SentryNav.open(SubScreen.ReplyMode) }
         JDivider()

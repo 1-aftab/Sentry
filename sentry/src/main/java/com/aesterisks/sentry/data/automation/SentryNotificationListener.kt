@@ -27,6 +27,7 @@ class SentryNotificationListener : NotificationListenerService() {
         instance = this
         SentryAutoReplyManager.setListenerConnected(true)
         Log.i(TAG, "connected")
+        SentryAutoReplyManager.onConnected()
         // Messages can arrive while Android has the listener stopped. Pick those up now.
         runCatching { activeNotifications }.getOrNull()?.forEach { sbn ->
             handle(sbn, catchUp = true)

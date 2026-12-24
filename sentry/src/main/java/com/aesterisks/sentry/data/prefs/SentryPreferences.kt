@@ -185,6 +185,8 @@ object SentryPreferences {
     val scheduleEnabled = pref("schedule_enabled", false)
     val scheduleStart = pref("schedule_start", 22)   // hour 0..23 (inclusive)
     val scheduleEnd = pref("schedule_end", 7)        // hour 0..23 (exclusive)
+    /** Most replies in one chat within an hour. 0 = no limit. */
+    val hourlyLimit = pref("hourly_limit", 0)
 
     // ---- VIP (bypass cooldown)
     val vipContacts = pref("vip_contacts", "")

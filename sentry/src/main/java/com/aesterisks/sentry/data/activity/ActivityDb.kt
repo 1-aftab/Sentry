@@ -1,6 +1,7 @@
 package com.aesterisks.sentry.data.activity
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -90,6 +91,23 @@ class ChatMessageRow(
     val sender: String,
     /** Encrypted. Null for sensitive messages, which are never kept as AI context. */
     val text: ByteArray?,
+)
+
+/** A message waiting for its reply, so it survives when Android stops Sentry. Removed once it is handled. */
+@Entity(tableName = "pending_messages")
+class PendingMessage(
+    @PrimaryKey val messageKey: String,
+    val chatKey: String,
+    val packageName: String,
+    val chatName: String,
+    val isGroup: Boolean,
+    val notificationKey: String,
+    val sender: String,
+    val ts: Long,
+    /** Encrypted. Null when it holds a code, password or bank detail. */
+    val text: ByteArray?,
+    /** Set right before the reply goes out. Such a message is never answered again. */
+    val sending: Boolean = false,
 )
 
 /** Running totals that outlive deleted records, plus a few database markers. */
@@ -204,6 +222,25 @@ abstract class ActivityDao {
     @Query("SELECT messageKey FROM chat_messages WHERE messageKey IN (:keys)")
     abstract suspend fun knownMessages(keys: List<String>): List<String>
 
+    /** Replies Sentry sent in this chat. */
+    @Query("SELECT COUNT(*) FROM chat_messages WHERE chatKey = :chatKey AND ts >= :since AND messageKey LIKE 'reply:%'")
+    abstract suspend fun repliesSince(chatKey: String, since: Long): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertPending(messages: List<PendingMessage>)
+
+    @Query("SELECT * FROM pending_messages ORDER BY ts")
+    abstract suspend fun pendingMessages(): List<PendingMessage>
+
+    @Query("UPDATE pending_messages SET sending = 1 WHERE messageKey IN (:keys)")
+    abstract suspend fun markSending(keys: List<String>)
+
+    @Query("DELETE FROM pending_messages WHERE messageKey IN (:keys)")
+    abstract suspend fun deletePending(keys: List<String>)
+
+    @Query("DELETE FROM pending_messages WHERE ts >= :from AND ts <= :to")
+    protected abstract suspend fun deletePendingBetween(from: Long, to: Long)
+
     @Query("DELETE FROM events WHERE ts < :before")
     protected abstract suspend fun deleteEventsBefore(before: Long)
 
@@ -226,16 +263,19 @@ abstract class ActivityDao {
     open suspend fun deleteBetween(from: Long, to: Long) {
         deleteEventsBetween(from, to)
         deleteMessagesBetween(from, to)
+        deletePendingBetween(from, to)
     }
 }
 
 @Database(
     entities = [
         ActivityEvent::class, ChatMessageRow::class, Total::class,
-        QuotaLimit::class, DailyReportRow::class,
+        QuotaLimit::class, DailyReportRow::class, PendingMessage::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    // 2 adds pending_messages.
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class ActivityDb : RoomDatabase() {
     abstract fun dao(): ActivityDao

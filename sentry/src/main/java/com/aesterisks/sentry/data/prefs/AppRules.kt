@@ -13,6 +13,8 @@ data class AppSettings(
     val cooldownSecs: Int = 0,
     /** Empty = the style chosen under Me. */
     val tone: String = "",
+    /** The owner's @ in this app. Several can be separated by commas. */
+    val handle: String = "",
 )
 
 /** Reads and saves [AppSettings], kept as JSON by package name in one preference. */
@@ -29,6 +31,7 @@ object AppRules {
                 groups = o.optString("groups", standard.groups),
                 cooldownSecs = o.optInt("cooldown", standard.cooldownSecs),
                 tone = o.optString("tone", standard.tone),
+                handle = o.optString("handle", standard.handle),
             )
         }.toMap()
     }
@@ -37,7 +40,8 @@ object AppRules {
         settings.forEach { (pkg, s) ->
             put(
                 pkg,
-                JSONObject().put("on", s.on).put("groups", s.groups).put("cooldown", s.cooldownSecs).put("tone", s.tone),
+                JSONObject().put("on", s.on).put("groups", s.groups).put("cooldown", s.cooldownSecs)
+                    .put("tone", s.tone).put("handle", s.handle),
             )
         }
     }.toString()

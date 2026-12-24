@@ -37,10 +37,10 @@ private class Page(val title: String, val words: String, val screen: SubScreen)
 private val PAGES = listOf(
     Page("Me", "name profile about personality behaviour style humour length formality emoji language instructions", SubScreen.Me),
     Page("Example replies", "examples how i text writing style", SubScreen.Examples),
-    Page("Apps", "groups mention tone cooldown gap", SubScreen.Apps),
+    Page("Apps", "groups mention handle @ username tone cooldown gap", SubScreen.Apps),
     Page("Flagged sentences", "safety sensitive deflect alert emergency otp code password", SubScreen.FlaggedSentences),
     Page("People", "exclude contacts vip notes who gets replies", SubScreen.People),
-    Page("Quiet hours", "schedule night pause time", SubScreen.Schedule),
+    Page("Quiet hours and limit", "schedule night pause time hourly bot loop", SubScreen.Schedule),
     Page("AI replies", "fallback template without ai", SubScreen.ReplyMode),
     Page("System", "gemini api key problem alerts notifications", SubScreen.System),
     Page("Models", "gemini model test voice name", SubScreen.Models),

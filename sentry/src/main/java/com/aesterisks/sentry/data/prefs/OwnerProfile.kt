@@ -17,6 +17,11 @@ object OwnerProfile {
     /** Used in deflection lines, in groups to notice messages for the owner, and by the AI. */
     val name: String get() = SentryAutoReplyHelper.sanitizeText(SentryPreferences.ownerName.value)
 
+    /** What people in a group call the owner: the name, the first name, and the @ of that app. */
+    fun mentionNames(handle: String): List<String> =
+        (handle.split(',', '\n') + name + name.substringBefore(' ')).map { it.trim().removePrefix("@") }
+            .filter { it.length >= 2 }.distinctBy { it.lowercase() }
+
     /** Sent when someone asks something personal. "{name}" becomes the owner's name. */
     val DEFLECT_LINES = """
         That's personal, so {name} will answer you directly. I'm {name}'s AI agent.

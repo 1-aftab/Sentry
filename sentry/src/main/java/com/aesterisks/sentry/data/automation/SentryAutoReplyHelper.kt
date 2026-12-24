@@ -185,6 +185,27 @@ object SentryAutoReplyHelper {
             AGGREGATE_SUMMARY_REGEX.matches(cleanText) || SYSTEM_TEXT.matches(cleanText)
     }
 
+    /**
+     * True when a group message is addressed to one of [names], with or without "@". Whole words only, so "Aftab"
+     * is not found in "Aftabnagar". An @ for someone else does not count.
+     */
+    fun mentions(text: String, names: List<String>): Boolean {
+        val clean = sanitizeText(text)
+        return names.any { raw ->
+            val name = sanitizeText(raw).removePrefix("@")
+            val digits = name.filter(Char::isDigit)
+            when {
+                name.length < 2 -> false
+                // WhatsApp shows a mention of an unsaved number as "@91 98765 43210".
+                digits.length >= 10 && name.none(Char::isLetter) ->
+                    NUMBER_MENTION.findAll(clean).any { it.value.filter(Char::isDigit).takeLast(10) == digits.takeLast(10) }
+                else -> Regex("(?<![\\p{L}\\p{N}_])" + Regex.escape(name) + "(?![\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE).containsMatchIn(clean)
+            }
+        }
+    }
+
+    private val NUMBER_MENTION = Regex("@\\+?\\d[\\d \\-]{8,}\\d")
+
     private val SYSTEM_SENDERS = setOf("whatsapp", "whatsapp business", "telegram", "instagram", "messenger", "snapchat", "team snapchat", "discord", "you")
 
     /** True inside the quiet window, which may run past midnight. */
