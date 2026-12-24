@@ -1,0 +1,6 @@
+               total        used        free      shared  buff/cache   available
+Mem:            7931        4178         649          47        3453        3752
+Swap:           3071           0        3071
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root        72G   60G   12G  84% /
+/home/runner/work/_temp/a5d38c7d-cc5d-41fc-ae27-08a7c05b9e9e.sh: line 2: adb: command not found
