@@ -51,7 +51,7 @@ private val FLAGGED = listOf(EventType.FLAGGED)
 
 /** Flagged messages have their own list, and "auto-sent" repeats the reply it belongs to. */
 private val TIMELINE = listOf(
-    EventType.AI_REPLY, EventType.FALLBACK_REPLY, EventType.SAFETY_REPLY, EventType.API_REQUEST,
+    EventType.AI_REPLY, EventType.FALLBACK_REPLY, EventType.SAFETY_REPLY, EventType.API_REQUEST, EventType.BACKUP_REQUEST,
     EventType.SKIPPED, EventType.SAFETY_BLOCKED, EventType.SEND_FAILED, EventType.VOICE_CALL,
 )
 
@@ -202,7 +202,7 @@ private fun EventText(event: ActivityEvent) {
 
 private fun eventDetail(e: ActivityEvent): String {
     val details = when (e.type) {
-        EventType.API_REQUEST -> listOf(
+        EventType.API_REQUEST, EventType.BACKUP_REQUEST -> listOf(
             e.model,
             "attempt ${e.attempt}",
             when (e.outcome) {

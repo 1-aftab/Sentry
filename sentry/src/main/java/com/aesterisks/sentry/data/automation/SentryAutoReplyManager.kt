@@ -17,7 +17,7 @@ import com.aesterisks.sentry.data.activity.EventType
 import com.aesterisks.sentry.data.activity.PendingMessage
 import com.aesterisks.sentry.data.activity.SecretBox
 import com.aesterisks.sentry.data.activity.TotalName
-import com.aesterisks.sentry.data.gemini.GeminiApi
+import com.aesterisks.sentry.data.ai.ReplyAi
 import com.aesterisks.sentry.data.prefs.AppRules
 import com.aesterisks.sentry.data.prefs.AppSettings
 import com.aesterisks.sentry.data.prefs.OwnerProfile
@@ -50,7 +50,7 @@ import java.util.Locale
  * write at the same time never mix, and several quick texts from one person get one reply.
  *
  * Notifications are handled one at a time under [lock]. Writing a reply happens outside the lock,
- * so a slow Gemini request in one chat never holds up another.
+ * so a slow AI request in one chat never holds up another.
  */
 object SentryAutoReplyManager {
 
@@ -58,8 +58,6 @@ object SentryAutoReplyManager {
 
     /** Never wait longer than this after the first text. */
     private const val MAX_WAIT_MS = 5_000L
-    /** A model that takes longer than this is dropped for the next one. */
-    private const val SLOW_MODEL_MS = 5_000L
     /** Older unread texts are only used as context, not answered. */
     private const val BATCH_WINDOW_MS = 120_000L
     private const val MAX_AGE_MS = 24 * 3_600_000L
@@ -120,7 +118,7 @@ object SentryAutoReplyManager {
     /** What to do with a batch of messages. */
     private sealed interface Plan
     private class Draft(val text: String, val type: String, val model: String = "", val reason: String = "") : Plan
-    /** Gemini or the owner's rules leave it to the owner. */
+    /** The AI or the owner's rules leave it to the owner. */
     private class Alert(val reason: String) : Plan
     private class Skip(val reason: String) : Plan
     /** Nobody could decide, so nothing is sent. */
@@ -688,11 +686,11 @@ object SentryAutoReplyManager {
 
     // ---------------------------------------------------------------- writing
 
-    /** Asks Gemini once what to do and what to write. Without AI, the owner's fallback replies are used. */
+    /** Asks the AI once what to do and what to write. Without AI, the owner's fallback replies are used. */
     private suspend fun decide(chat: Chat, batch: List<Incoming>): Plan {
         val noAi = when {
             !SentryPreferences.aiDraft.value -> "AI replies are off"
-            SentryPreferences.liveApiKey.value.isBlank() -> "No Gemini API key"
+            !ReplyAi.available -> "No API key"
             else -> null
         }
         if (noAi != null) {
@@ -705,27 +703,23 @@ object SentryAutoReplyManager {
             .reversed()
             .mapNotNull { row ->
                 val name = if (row.fromMe) "me" else if (chat.isGroup) row.sender else "them"
-                // Older versions kept some messages that are no longer sent to Gemini.
+                // Older versions kept some messages that are no longer sent to an AI.
                 SecretBox.decrypt(row.text)?.takeUnless(PrivateContent::isSecret)?.let { ReplyPrompt.Line(name, it) }
             }
         val incoming = batch.map { ReplyPrompt.Line(if (chat.isGroup) it.sender else "them", it.text) }
         val prompt = ReplyPrompt.build(chat.app, chat.name, chat.isGroup, history, incoming, AppRules.of(chat.packageName).tone)
-        val result = GeminiApi.generate(
-            platform = chat.app, sender = batch.last().sender,
-            budgetMs = 15_000, attemptTimeoutMs = 10_000, switchAfterMs = SLOW_MODEL_MS, disableThinking = true,
-        ) { ReplyPrompt.payload(prompt, it) }
-
-        val answer = result.text ?: return unsure(if (result.error == "daily limit reached") "Gemini's daily limit is used up" else "Gemini: ${result.error}")
-        val decision = Decision.parse(answer) ?: return unsure("Gemini's answer could not be read")
-        setAiStatus("OK via ${result.model}")
+        val result = ReplyAi.ask(prompt, chat.app, batch.last().sender)
+        val answer = result.answer ?: return unsure(result.problem)
+        val decision = answer.decision
+        setAiStatus("OK via ${answer.model}")
         return when (decision.action) {
             FlagAction.ALERT -> Alert(decision.reason.ifEmpty { "Needs you" })
             FlagAction.DEFLECT -> {
                 val lines = OwnerProfile.deflectLines()
-                Draft(lines[chat.deflectTurn++ % lines.size], EventType.SAFETY_REPLY, result.model, decision.reason)
+                Draft(lines[chat.deflectTurn++ % lines.size], EventType.SAFETY_REPLY, answer.model, decision.reason)
             }
             FlagAction.REPLY -> PrivateContent.problemWithReply(decision.reply)?.let(::unsure)
-                ?: Draft(decision.reply, EventType.AI_REPLY, result.model)
+                ?: Draft(decision.reply, EventType.AI_REPLY, answer.model)
         }
     }
 

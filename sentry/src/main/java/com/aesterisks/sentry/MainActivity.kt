@@ -66,6 +66,8 @@ import com.aesterisks.sentry.ui.screens.LiveFeedScreen
 import com.aesterisks.sentry.ui.screens.MeScreen
 import com.aesterisks.sentry.ui.screens.ModelsScreen
 import com.aesterisks.sentry.ui.screens.PeopleScreen
+import com.aesterisks.sentry.ui.screens.ProviderScreen
+import com.aesterisks.sentry.ui.screens.ProvidersScreen
 import com.aesterisks.sentry.ui.screens.ReplyModeScreen
 import com.aesterisks.sentry.ui.screens.RulesScreen
 import com.aesterisks.sentry.ui.screens.ScheduleScreen
@@ -189,6 +191,8 @@ private fun SubScreenContent(sub: SubScreen) {
         SubScreen.Rules -> RulesScreen()
         SubScreen.System -> SystemScreen()
         SubScreen.Models -> ModelsScreen()
+        SubScreen.Providers -> ProvidersScreen()
+        is SubScreen.Provider -> ProviderScreen(sub.id)
         SubScreen.SystemAuth -> SystemAuthScreen()
         SubScreen.DataBackup -> DataBackupScreen()
         SubScreen.About -> AboutScreen()

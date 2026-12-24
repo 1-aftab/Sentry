@@ -46,8 +46,8 @@ fun FlaggedSentencesScreen() {
 
     SubScreenScaffold(title = "Flagged sentences", onBack = { SentryNav.back() }) {
         JHint(
-            "Write a message the way people send it and choose what happens. Gemini compares the meaning, so other " +
-                "words and languages count too. Everything else is judged by Gemini on its own.",
+            "Write a message the way people send it and choose what happens. The AI compares the meaning, so other " +
+                "words and languages count too. Everything else is judged by the AI on its own.",
         )
         if (rules.size < FlagRules.MAX) ApprovalButton("Add sentence") { editing = rules.size }
         Column {
@@ -87,10 +87,10 @@ fun FlaggedSentencesScreen() {
         JCard {
             JHint(
                 "One-time codes, passwords, and card or bank details are recognised on this phone. They get no reply, are " +
-                    "never sent to Gemini, and their text is not saved.",
+                    "never sent to any AI, and their text is not saved.",
             )
             JHint("Emergencies are never answered. You get a loud notification instead.")
-            JHint("If Gemini can't be reached or gives an unclear answer, nothing is sent and you get a notification.")
+            JHint("If no AI can be reached or the answer is unclear, nothing is sent and you get a notification.")
             JHint("Sentry never sends promises, money, confirmed meetings or codes.")
         }
     }

@@ -2,6 +2,7 @@ package com.aesterisks.sentry.data.activity
 
 import android.content.Context
 import android.util.Log
+import com.aesterisks.sentry.data.ai.Providers
 import com.aesterisks.sentry.data.automation.LiveFeed
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import kotlinx.coroutines.CompletableDeferred
@@ -149,7 +150,7 @@ object ActivityLog {
     }
 
     /** Fingerprint of the current API key. The key itself is never copied to the database. */
-    fun keyTag(key: String = SentryPreferences.liveApiKey.value): String = hash(key.trim()).take(16)
+    fun keyTag(key: String = SentryPreferences.liveApiKey.value): String = hash(Providers.cleanKey(key)).take(16)
 
     fun hash(text: String): String = MessageDigest.getInstance("SHA-256")
         .digest(text.toByteArray())

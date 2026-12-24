@@ -23,6 +23,8 @@ object EventType {
     const val SAFETY_REPLY = "safety_reply"
     /** One HTTP attempt to Gemini. Retries are separate events. See [Outcome]. */
     const val API_REQUEST = "api_request"
+    /** Asking a backup provider for one reply. Kept apart, because it uses none of the Gemini quota. */
+    const val BACKUP_REQUEST = "backup_request"
     const val FLAGGED = "flagged"
     /** A message that got no reply because it was sensitive (OTP, payment, emergency). */
     const val SAFETY_BLOCKED = "safety_blocked"
@@ -36,9 +38,9 @@ object EventType {
 object Outcome {
     const val OK = "ok"
     const val FAILED = "failed"
-    /** The phone never reached Google, so no quota was used. */
+    /** The phone never reached the service, so no quota was used. */
     const val NO_CONNECTION = "no_connection"
-    /** Dropped because the person sent another message while Gemini was writing. */
+    /** Dropped because the person sent another message while the reply was being written. */
     const val CANCELLED = "cancelled"
 }
 

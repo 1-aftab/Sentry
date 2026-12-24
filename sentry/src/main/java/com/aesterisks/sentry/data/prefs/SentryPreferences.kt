@@ -18,7 +18,7 @@ object SentryPreferences {
 
     private var sp: SharedPreferences? = null
 
-    /** The API key has its own file, which is left out of Android's cloud backup. */
+    /** API keys have their own file, which is left out of Android's cloud backup. */
     private var secrets: SharedPreferences? = null
 
     /** One persisted value with a live flow. */
@@ -166,6 +166,9 @@ object SentryPreferences {
     val modelFast = pref("model_fast", "")
     val modelBackup = pref("model_backup", "")
     val modelVoice = pref("model_voice", "")
+    /** Backup providers as JSON, without their keys. See Providers. */
+    val aiProviders = pref("ai_providers", "[]")
+    val providerKeys = pref("provider_keys", "{}", secret = true)
     val aiPersona = pref("ai_persona", "")
     val autoReplyTemplate = pref("auto_reply_template", "Abhi busy hoon, thodi der mein baat karta hoon.")
     val fallback2 = pref("fallback_2", "")
@@ -268,7 +271,7 @@ object SentryPreferences {
     /** Read from old backups, never written to new ones. */
     private val oldSettings: Set<Pref<*>> by lazy { setOf(styleExamples, oldApps, oldGroupMode, oldCooldown) }
 
-    /** Every setting as a shareable JSON backup. The API key is only in it when asked for. */
+    /** Every setting as a shareable JSON backup. API keys are only in it when asked for. */
     fun backupJson(includeKey: Boolean): String {
         val arr = JSONArray()
         all.forEach { p ->

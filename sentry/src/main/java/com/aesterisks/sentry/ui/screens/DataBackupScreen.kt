@@ -77,8 +77,8 @@ private fun BackupCard() {
 
     JCard(title = "EXPORT / IMPORT") {
         JSwitch(
-            title = "Include the API key",
-            subtitle = "Anyone who gets the file could then use your key",
+            title = "Include the API keys",
+            subtitle = "Anyone who gets the file could then use your keys",
             checked = includeKey,
         ) { includeKey = it }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

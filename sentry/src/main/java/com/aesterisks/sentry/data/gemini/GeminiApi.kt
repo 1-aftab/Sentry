@@ -6,28 +6,21 @@ import com.aesterisks.sentry.data.activity.EventType
 import com.aesterisks.sentry.data.activity.Outcome
 import com.aesterisks.sentry.data.activity.QuotaClock
 import com.aesterisks.sentry.data.activity.QuotaLimit
+import com.aesterisks.sentry.data.ai.Http
+import com.aesterisks.sentry.data.ai.Providers
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.data.service.ProblemAlerts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONObject
 import java.io.IOException
-import java.net.ConnectException
-import java.net.NoRouteToHostException
-import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
-import kotlin.coroutines.resume
 
 /**
  * Text requests to Gemini for auto-replies and Chat. Every HTTP attempt, including retries,
@@ -51,19 +44,12 @@ object GeminiApi {
     /** Models that refuse to answer without reasoning, so the refusal costs one request, not one per reply. */
     private val needsThinking: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    private val client: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(45, TimeUnit.SECONDS)
-            .writeTimeout(10, TimeUnit.SECONDS)
-            .build()
-    }
-
     /**
      * @param budgetMs total time allowed, including every retry and model.
      * @param switchAfterMs how long to wait for a model while there is another one to try.
      * @param disableThinking asks the model to skip reasoning, which can otherwise use up the
      *   whole answer; dropped again when a model refuses the option.
+     * @param hasBackup another provider can answer instead, so don't wait for a limit to end.
      * @param payload builds the request, with the given "thinkingConfig" when there is one.
      * @param onText streams the answer: called with everything written so far.
      */
@@ -74,10 +60,11 @@ object GeminiApi {
         attemptTimeoutMs: Long,
         switchAfterMs: Long = attemptTimeoutMs,
         disableThinking: Boolean,
+        hasBackup: Boolean = false,
         onText: ((String) -> Unit)? = null,
         payload: (thinking: JSONObject?) -> String,
     ): Result {
-        val apiKey = SentryPreferences.liveApiKey.value.trim()
+        val apiKey = Providers.cleanKey(SentryPreferences.liveApiKey.value)
         val keyTag = ActivityLog.keyTag(apiKey)
         val started = System.currentTimeMillis()
         val deadline = started + budgetMs
@@ -114,7 +101,7 @@ object GeminiApi {
                     }
                     throw e
                 } catch (e: IOException) {
-                    val outcome = if (neverSent(e)) Outcome.NO_CONNECTION else Outcome.FAILED
+                    val outcome = if (Http.neverSent(e)) Outcome.NO_CONNECTION else Outcome.FAILED
                     error = if (outcome == Outcome.NO_CONNECTION) "no internet" else "too slow or no connection"
                     record(platform, sender, model, attempt, outcome, 0, error)
                     if (outcome == Outcome.NO_CONNECTION) return Result(null, error = error)
@@ -176,7 +163,7 @@ object GeminiApi {
                         refusedNoThinking = reply.status == 400
                         noThinking = false
                     }
-                    (reply.status == 429 || reply.status == 503) && retries < 2 -> {
+                    (reply.status == 429 || reply.status == 503) && retries < 2 && !hasBackup -> {
                         val wait = quota.retryDelayMs ?: (500L shl retries)
                         if (System.currentTimeMillis() + wait >= deadline) break
                         retries++
@@ -206,11 +193,6 @@ object GeminiApi {
     private fun isKeyError(r: Reply) = r.status == 401 || r.status == 403 ||
         (r.status == 400 && r.body.contains("API_KEY_INVALID"))
 
-    /** True when the connection failed before anything could reach Google. */
-    private fun neverSent(e: IOException): Boolean =
-        e is UnknownHostException || e is ConnectException || e is NoRouteToHostException ||
-            e.message?.startsWith("failed to connect", ignoreCase = true) == true
-
     // ---------------------------------------------------------------- checking models
 
     /** Result of a model check. [others] lists models that would work when this one doesn't. */
@@ -218,7 +200,7 @@ object GeminiApi {
 
     /** Asks Google whether a model exists for this key. This only reads the model list and writes nothing. */
     suspend fun check(slot: GeminiModels.Slot): Check {
-        val apiKey = SentryPreferences.liveApiKey.value.trim()
+        val apiKey = Providers.cleanKey(SentryPreferences.liveApiKey.value)
         if (apiKey.isEmpty()) return Check(false, "Add your Gemini API key first")
         val model = slot.current
         val reply = try {
@@ -271,27 +253,8 @@ object GeminiApi {
     )
 
     private suspend fun execute(request: Request, timeoutMs: Long, onText: ((String) -> Unit)?): Reply =
-        suspendCancellableCoroutine { cont ->
-            val call = client.newCall(request)
-            call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
-            cont.invokeOnCancellation { call.cancel() }
-            call.enqueue(object : Callback {
-                override fun onFailure(call: Call, e: IOException) {
-                    if (cont.isActive) cont.resumeWith(kotlin.Result.failure(e))
-                }
-
-                override fun onResponse(call: Call, response: Response) {
-                    try {
-                        val reply = response.use {
-                            if (onText != null && it.isSuccessful) readStream(it, onText)
-                            else Reply(it.code, it.body?.string().orEmpty())
-                        }
-                        if (cont.isActive) cont.resume(reply)
-                    } catch (e: IOException) {
-                        if (cont.isActive) cont.resumeWith(kotlin.Result.failure(e))
-                    }
-                }
-            })
+        Http.send(request, timeoutMs) {
+            if (onText != null && it.isSuccessful) readStream(it, onText) else Reply(it.code, it.body?.string().orEmpty())
         }
 
     /** Reads server-sent events. A connection lost halfway keeps what was already written. */

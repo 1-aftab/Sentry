@@ -33,7 +33,11 @@ fun SystemScreen() {
             JField("Gemini API key (AI Studio)", apiKey, secret = true) { SentryPreferences.liveApiKey.set(it.trim()) }
             JHint("Used for replies, chat and voice calls.")
         }
-        RowCard { PlainRow("Models") { SentryNav.open(SubScreen.Models) } }
+        RowCard {
+            PlainRow("Models") { SentryNav.open(SubScreen.Models) }
+            JDivider()
+            PlainRow("Backup providers") { SentryNav.open(SubScreen.Providers) }
+        }
 
         SectionLabel("NOTIFICATIONS")
         JCard {

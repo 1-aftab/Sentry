@@ -6,10 +6,12 @@ import androidx.compose.runtime.getValue
 import com.aesterisks.sentry.data.automation.SentryAutoReplyManager
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.ui.nav.SentryNav
+import com.aesterisks.sentry.ui.nav.SubScreen
 import com.aesterisks.sentry.ui.components.JCard
 import com.aesterisks.sentry.ui.components.JField
 import com.aesterisks.sentry.ui.components.JHint
 import com.aesterisks.sentry.ui.components.JSwitch
+import com.aesterisks.sentry.ui.components.PlainRow
 import com.aesterisks.sentry.ui.components.SectionLabel
 import com.aesterisks.sentry.ui.components.SubScreenScaffold
 
@@ -27,9 +29,10 @@ fun ReplyModeScreen() {
         JCard {
             JSwitch(
                 title = "Write replies with AI",
-                subtitle = "Gemini reads each message, decides what to do and writes as you",
+                subtitle = "The AI reads each message, decides what to do and writes as you",
                 checked = aiDraft,
             ) { SentryPreferences.aiDraft.set(it) }
+            PlainRow("Backup providers") { SentryNav.open(SubScreen.Providers) }
             lastAi?.let { JHint("Last AI attempt: $it") }
         }
 
@@ -39,7 +42,7 @@ fun ReplyModeScreen() {
             JField("Reply 2", fallback2) { SentryPreferences.fallback2.set(it.take(220)) }
             JField("Reply 3", fallback3) { SentryPreferences.fallback3.set(it.take(220)) }
             JField("Reply 4", fallback4) { SentryPreferences.fallback4.set(it.take(220)) }
-            JHint("Sent in turn when AI is off or there is no API key. If Gemini fails, nothing is sent and you get a notification.")
+            JHint("Sent in turn when AI is off or there is no API key. If every AI fails, nothing is sent and you get a notification.")
         }
     }
 }
