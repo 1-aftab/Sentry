@@ -1,23 +1,19 @@
 {
-  "version_code": 11,
-  "version_name": "1.7.1",
+  "version_code": 12,
+  "version_name": "1.8.0",
   "min_supported_version_code": 1,
-  "release_notes": "Sentry now understands what a message means instead of looking for single words, writes more like you, and has simpler settings. Voice calls are fixed. Updating keeps your settings and records.",
+  "release_notes": "Sentry answers faster and keeps answering when Gemini can't: you can add backup AI providers such as Groq and OpenRouter. Updating keeps your settings and records.",
   "changelog": [
-    "Voice calls: Gemini hears when you stop talking, remembers the call after a reconnect, and a microphone error ends the call properly",
-    "About me: a profile of up to 3,500 characters, used in replies, Chat and voice calls",
-    "Up to 20 example messages with your replies, so Sentry can copy how you text",
-    "Gemini judges the meaning of each message. Ordinary messages with words like police or rs 200 are no longer blocked",
-    "Flagged sentences: write an example and choose reply, deflect or alert me",
-    "Emergencies send you an urgent notification. Codes, passwords and bank details stay on your phone",
-    "If Gemini fails, nothing is sent and you are told. Promises, payments and confirmed meetings are never sent",
-    "Your name and the deflection lines can be changed",
-    "Settings are now four sections: Me, Apps, Rules and System, with a page for each app",
-    "New: Messenger, Snapchat and Discord, switched off until you turn them on",
-    "Groups: answers when your name or your @ is used, not for every @",
-    "Optional hourly reply limit for each chat, against endless replies between two bots",
-    "Messages waiting for a reply survive when Android stops Sentry, and are never answered twice",
-    "Starts with Gemini 3.5 Flash-Lite and no longer wastes a first failed request"
+    "Backup AI providers: Groq, OpenRouter or any OpenAI-compatible service, in your order, with a test button. Gemini stays first",
+    "If Gemini hasn't answered after 3 seconds, the first backup is asked too. The first valid answer is sent, never two",
+    "A provider with a used up limit is skipped until it resets, and one that keeps failing is skipped for a while",
+    "Shorter waits: replies go out as soon as 0.5 seconds after a finished message, or 1.5 seconds after an unfinished one",
+    "The live feed shows how long each reply took and which AI was asked",
+    "Fallback replies are back for when no AI answers within 10 seconds or its reply isn't safe. Choose the time between them: off, 10, 20, 30 or 60 minutes",
+    "If a message looks urgent and no AI can answer, you get an alert instead of a fallback reply",
+    "Casual questions about family, studies, health or mood get a short normal reply. Sensitive and serious ones are still deflected",
+    "Sentry makes up less about you. When it doesn't know something, it stays vague or asks back",
+    "Codes, passwords, card and bank messages are not sent to any provider"
   ],
   "is_critical": false
 }

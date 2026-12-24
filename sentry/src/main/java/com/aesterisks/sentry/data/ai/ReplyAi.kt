@@ -136,7 +136,7 @@ object ReplyAi {
         if (decision != null) {
             step.end()
             Health.shared.ok(provider.tag)
-            record(app, sender, label, Outcome.OK, 200, (attempt as Attempt.Text).requests, "", step.tookMs)
+            record(app, sender, label, Outcome.OK, 200, attempt.requests, "", step.tookMs)
             return judge(decision, label)
         }
         val failed = attempt as? Attempt.Failed ?: Attempt.Failed(Failure.ERROR, UNREADABLE, 200)

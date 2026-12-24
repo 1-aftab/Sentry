@@ -54,4 +54,6 @@ jobs:
           (free -m; df -h .; adb devices) > e2e/result/host.txt 2>&1 || true
           git checkout -q sentry settings.gradle.kts; git clean -fdq sentry/schemas
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
-          git add -f e2e/result && git commit -qm "Temporary: emulator results" && git pull -q --rebase && git push -q
+          git add -f e2e/result && git commit -qm "Temporary: emulator results" && git checkout -q . && git clean -fdq && git pull -q --rebase && git push -q || true
+          e2e/note.sh e2e/result/result.txt result
+          # git commit -qm "Temporary: emulator results" && git pull -q --rebase && git push -q

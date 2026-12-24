@@ -65,7 +65,7 @@ fun AboutScreen() {
                     "auto-reply and Gemini engines, with its own Ink-dark identity."
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                JHint("Gemini text · live voice · WhatsApp automation")
+                JHint("Gemini text · live voice · backup providers · WhatsApp automation")
             }
         }
 

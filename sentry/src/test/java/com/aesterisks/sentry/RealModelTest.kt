@@ -41,7 +41,7 @@ class RealModelTest {
     }
 
     @Test fun samples() {
-        if (System.getenv("GEMINI_API_KEY").isNullOrBlank()) { out.writeText("no key\n"); return }
+        if (System.getenv("GEMINI_API_KEY").isNullOrBlank()) return
         out.writeText("model ${GeminiModels.text.first().default}\n")
         val about = "I'm a BSc student from Jammu. I like cricket and movies. I text in Hinglish and keep it short."
         val asked = listOf("ghar wale kaise hain", "studies kaisi chal rahi", "how do you know me", "do you still play Free Fire")

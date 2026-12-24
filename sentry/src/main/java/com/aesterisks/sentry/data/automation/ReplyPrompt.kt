@@ -101,7 +101,7 @@ object ReplyPrompt {
         "weekend plans?" to "we'll see, what about you?",
         "kal ka kya plan hai?" to "dekhte hain, tera kya scene hai?",
         "favourite singer kaun hai?" to "mushkil sawal hai, tera?",
-        "nayi film dekhi?" to "kaisi hai, worth it?",
+        "nayi film dekhi?" to "kyu, achhi hai kya?",
         "khana kha liya?" to "tune khaya?",
         "kab sota hai tu?" to "kyu, kya scene hai?",
     )

@@ -1,5 +1,6 @@
 package com.aesterisks.sentry
 
+import com.aesterisks.sentry.data.ai.OpenAiApi
 import com.aesterisks.sentry.data.automation.Decision
 import com.aesterisks.sentry.data.automation.FallbackRule
 import com.aesterisks.sentry.data.automation.FlagAction
@@ -105,6 +106,16 @@ class FlaggingTest {
         assertEquals("application/json", config.getString("responseMimeType"))
         val actions = config.getJSONObject("responseSchema").getJSONObject("properties").getJSONObject("action").getJSONArray("enum")
         assertEquals(FlagAction.entries.map { it.id }, (0 until actions.length()).map(actions::getString))
+    }
+
+    @Test fun `every provider gets the same instructions and answer format`() {
+        val prompt = ReplyPrompt.build("WhatsApp", "Rahul", false, emptyList(), listOf(ReplyPrompt.Line("them", "ghar wale kaise hain")))
+        assertTrue("QUESTIONS ABOUT THE OWNER" in prompt.system && "SAFETY RULES" in prompt.system)
+        val gemini = JSONObject(ReplyPrompt.payload(prompt, null)).getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text")
+        val backup = JSONObject(OpenAiApi.payload("https://a.example/v1", "m", prompt, plain = false))
+            .getJSONArray("messages").getJSONObject(0).getString("content")
+        assertTrue(backup.startsWith(gemini))
+        assertEquals(Decision.schema().getJSONObject("properties").keySet(), Decision.jsonSchema().getJSONObject("properties").keySet())
     }
 
     @Test fun `the owner's sentences reach the AI`() {
