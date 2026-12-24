@@ -1,21 +1,23 @@
 {
-  "version_code": 10,
-  "version_name": "1.7.0",
+  "version_code": 11,
+  "version_name": "1.7.1",
   "min_supported_version_code": 1,
-  "release_notes": "The stable release. Sentry reconnects by itself, tells you when something is wrong, and keeps working when Google changes its models. Chat is fixed, and you can watch replies live.",
+  "release_notes": "Sentry now understands what a message means instead of looking for single words, writes more like you, and has simpler settings. Voice calls are fixed. Updating keeps your settings and records.",
   "changelog": [
-    "Change the Gemini models in Settings, with a test button, so Sentry keeps working when Google retires one",
-    "Keeps reconnecting when Android cuts it off from your notifications",
-    "Problem alerts when Sentry can't see messages, the API key or models stop working, or the daily quota runs out",
-    "Live feed on the Replies tab: each message as received, writing, sent or skipped, with the reason",
-    "Faster replies: about 1 second of waiting instead of 2 when a message looks finished, and a slow model is replaced sooner",
-    "Chat shows answers as they are written, shows errors with a Try again button, and no longer loses messages or answers",
-    "Chat history has delete, Clear all and a Save chats switch, and Back returns to Chat",
-    "Summarise today's replies uses your real records",
-    "Removed the built-in greeting replies. Only your own fallback texts are sent",
-    "The API key is left out of exported settings unless you ask for it, and chats and the key are left out of Android's backup",
-    "Voice calls end with a clear message when the key or model is rejected",
-    "Smoother screens, clearer buttons, and Back returns to the previous screen"
+    "Voice calls: Gemini hears when you stop talking, remembers the call after a reconnect, and a microphone error ends the call properly",
+    "About me: a profile of up to 3,500 characters, used in replies, Chat and voice calls",
+    "Up to 20 example messages with your replies, so Sentry can copy how you text",
+    "Gemini judges the meaning of each message. Ordinary messages with words like police or rs 200 are no longer blocked",
+    "Flagged sentences: write an example and choose reply, deflect or alert me",
+    "Emergencies send you an urgent notification. Codes, passwords and bank details stay on your phone",
+    "If Gemini fails, nothing is sent and you are told. Promises, payments and confirmed meetings are never sent",
+    "Your name and the deflection lines can be changed",
+    "Settings are now four sections: Me, Apps, Rules and System, with a page for each app",
+    "New: Messenger, Snapchat and Discord, switched off until you turn them on",
+    "Groups: answers when your name or your @ is used, not for every @",
+    "Optional hourly reply limit for each chat, against endless replies between two bots",
+    "Messages waiting for a reply survive when Android stops Sentry, and are never answered twice",
+    "Starts with Gemini 3.5 Flash-Lite and no longer wastes a first failed request"
   ],
   "is_critical": false
 }

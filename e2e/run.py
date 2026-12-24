@@ -16,6 +16,12 @@ def db(q):
     adb('true'); os.makedirs('db',exist_ok=True)
     for x in('','-wal','-shm'): sh(f"adb pull /data/data/{P}/databases/sentry_activity.db{x} db/")
     c=sqlite3.connect('db/sentry_activity.db'); r=c.execute(q).fetchall(); c.close(); return r
+db1=db
+def db(q):
+    for i in range(6):
+        try: return db1(q)
+        except sqlite3.Error as e: print('retry db',e); sh('rm -rf db'); time.sleep(2)
+    return db1(q)
 XML='/data/data/%s/shared_prefs/sentry_prefs.xml'%P
 def prefs(**k):
     for _ in range(5):
@@ -133,12 +139,15 @@ check('ignored group messages listed',db("select count(*) from events where reas
 sent=len(replies()); ev=dict(db('select type,count(*) from events group by type')); print(ev)
 check('events match reality',ev['ai_reply']+ev.get('fallback_reply',0)+ev['safety_reply']==sent,(ev,sent)); check('every request recorded',ev['api_request']==len(prompts()),(ev,len(prompts())))
 t=dict(db('select name,value from totals')); check('all-time total grew',t['wa_auto_sent']==42+len([r for r in replies() if r[0]=='com.whatsapp'])-ev['safety_reply'],t)
-raw=open('db/sentry_activity.db','rb').read()+(open('db/sentry_activity.db-wal','rb').read() if os.path.exists('db/sentry_activity.db-wal') else b''); check('text is encrypted',b'Tumhare papa' not in raw and b'4821' not in raw)
+raw=open('db/sentry_activity.db','rb').read()+(open('db/sentry_activity.db-wal','rb').read() if os.path.exists('db/sentry_activity.db-wal') else b''); check('text is encrypted',all(x not in raw for x in(b'Tumhare papa',b'OTP is',b'Hello from amit',b'AI says')))
 
 # killed at different moments: one reply at most, and never silence
+def left(c): return told('Not answered: '+c) or told('Check your chat: '+c)
 for i,d in enumerate((.3,.9,1.5,2.1,2.4,2.7,3.2)):
-    c='Kill'+'ABCDEFG'[i]; n=len(replies()); cmd(c,'are you there my friend?'); time.sleep(d); adb(f'kill -9 {pid()}'); ok=wait(lambda:len(to(c,n))>=1 or told(c),45); time.sleep(6)
-    print('killed after',d,'replies',len(to(c,n)),'told',told(c)); check(f'killed after {d}: answered once or told',ok and len(to(c,n))<=1,replies()[n:])
+    start(); wait(lambda:'SentryNotificationListener}' in adb('dumpsys activity services '+P),20); time.sleep(3)
+    c='Kill'+'ABCDEFG'[i]; n=len(replies()); cmd(c,'are you there my friend?'); time.sleep(d); adb(f'kill -9 {pid()}'); t0=time.time(); ok=wait(lambda:len(to(c,n))>=1 or left(c),90); took=round(time.time()-t0); time.sleep(8)
+    print('killed after',d,'replies',len(to(c,n)),'told',left(c),'after',took,'s',db(f"select type,reason from events where sender='{c}'"))
+    check(f'killed after {d}: answered once or told',ok and len(to(c,n))<=1,replies()[n:])
 check('nothing left waiting',db('select count(*) from pending_messages')[0][0]==0,db('select sender,sending from pending_messages'))
 prefs(hourly_limit=2,app_settings='{&quot;com.whatsapp&quot;:{&quot;on&quot;:true},&quot;com.instagram.android&quot;:{&quot;on&quot;:true},&quot;com.discord&quot;:{&quot;on&quot;:true}}'); start(); time.sleep(3)
 n=len(replies())
