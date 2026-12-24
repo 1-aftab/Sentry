@@ -115,7 +115,7 @@ class FlaggingTest {
         val backup = JSONObject(OpenAiApi.payload("https://a.example/v1", "m", prompt, plain = false))
             .getJSONArray("messages").getJSONObject(0).getString("content")
         assertTrue(backup.startsWith(gemini))
-        assertEquals(Decision.schema().getJSONObject("properties").keySet(), Decision.jsonSchema().getJSONObject("properties").keySet())
+        assertEquals(Decision.schema().getJSONObject("properties").keys().asSequence().toSet(), Decision.jsonSchema().getJSONObject("properties").keys().asSequence().toSet())
     }
 
     @Test fun `the owner's sentences reach the AI`() {
