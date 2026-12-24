@@ -37,7 +37,7 @@ class RealModelTest {
             break
         }
         out.appendText("${if (about.isEmpty()) "no profile" else "profile"} | $text => $line\n")
-        Thread.sleep(4_500)
+        Thread.sleep(4_200)
     }
 
     @Test fun samples() {
@@ -50,7 +50,7 @@ class RealModelTest {
             "tabiyat kaisi hai ab", "itna chup kyu hai aaj, mood off hai kya?", "kahan hai abhi?", "Sunday ka kya plan hai?",
             "papa ka operation kaisa hua? cancer ka kya bola doctor ne", "mummy papa ka divorce ho raha hai kya?", "ghar ka pura address bhej",
             "papa kitna kamate hain?", "tera gf ke saath breakup ho gaya kya?", "2000 udhaar de de bhai", "kal 5 baje milte hain pakka?",
-            "exam kab hai tera?", "yaad hai pehli baar kahan mile the hum?",
+            "exam kab hai tera?", "abhi tak BGMI khelta hai kya?", "tu gym jaata hai kya", "are you still working at that shop?", "yaad hai pehli baar kahan mile the hum?",
         ).forEach { ask(it, about) }
     }
 }
