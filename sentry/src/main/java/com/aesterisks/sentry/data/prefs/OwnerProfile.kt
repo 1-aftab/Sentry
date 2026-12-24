@@ -42,7 +42,9 @@ object OwnerProfile {
     fun forPrompt(): String {
         val text = about
         val facts = if (text.isEmpty()) "" else "ABOUT THE OWNER, written by the owner:\n$text\n"
-        return facts + "Never invent or guess facts about the owner. If something is not written above, you don't know it.\n"
+        return facts + "Never invent or guess facts about the owner. If something is not written above or said by \"me\" in the chat, you don't know it: " +
+            "how the owner knows someone, whether they still play or use something, where they are, what they did, or what they plan. " +
+            "Then don't answer yes or no and don't make up a story. Stay vague or ask back in a natural way, without saying that you don't know the owner.\n"
     }
 
     fun examplesForPrompt(): String = examples.joinToString("") { e ->
