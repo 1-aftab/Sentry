@@ -2,6 +2,7 @@ package com.aesterisks.sentry.data.activity
 
 import android.content.Context
 import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -23,6 +24,8 @@ object EventType {
     const val SAFETY_REPLY = "safety_reply"
     /** One HTTP attempt to Gemini. Retries are separate events. See [Outcome]. */
     const val API_REQUEST = "api_request"
+    /** Asking a backup provider for one reply. Kept apart, because it uses none of the Gemini quota. */
+    const val BACKUP_REQUEST = "backup_request"
     const val FLAGGED = "flagged"
     /** A message that got no reply because it was sensitive (OTP, payment, emergency). */
     const val SAFETY_BLOCKED = "safety_blocked"
@@ -36,9 +39,9 @@ object EventType {
 object Outcome {
     const val OK = "ok"
     const val FAILED = "failed"
-    /** The phone never reached Google, so no quota was used. */
+    /** The phone never reached the service, so no quota was used. */
     const val NO_CONNECTION = "no_connection"
-    /** Dropped because the person sent another message while Gemini was writing. */
+    /** Dropped because the person sent another message while the reply was being written. */
     const val CANCELLED = "cancelled"
 }
 
@@ -74,6 +77,10 @@ class ActivityEvent(
     /** Encrypted with [SecretBox]. */
     val reply: ByteArray? = null,
     val reviewedAt: Long? = null,
+    /** How long an AI request took, or a reply from arrival to sending. 0 when it wasn't measured. */
+    @ColumnInfo(defaultValue = "0") val tookMs: Long = 0,
+    /** Which AI providers were asked for this reply and how long each took. */
+    @ColumnInfo(defaultValue = "") val trace: String = "",
 )
 
 /** Conversation memory for auto-replies. One row per message, separated by [chatKey]. */
@@ -226,6 +233,9 @@ abstract class ActivityDao {
     @Query("SELECT COUNT(*) FROM chat_messages WHERE chatKey = :chatKey AND ts >= :since AND messageKey LIKE 'reply:%'")
     abstract suspend fun repliesSince(chatKey: String, since: Long): Int
 
+    @Query("SELECT MAX(ts) FROM events WHERE type = 'fallback_reply' AND chatKey = :chatKey")
+    abstract suspend fun lastFallback(chatKey: String): Long?
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun insertPending(messages: List<PendingMessage>)
 
@@ -272,10 +282,10 @@ abstract class ActivityDao {
         ActivityEvent::class, ChatMessageRow::class, Total::class,
         QuotaLimit::class, DailyReportRow::class, PendingMessage::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    // 2 adds pending_messages.
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    // 2 adds pending_messages, 3 adds the times of requests and replies.
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class ActivityDb : RoomDatabase() {
     abstract fun dao(): ActivityDao

@@ -44,6 +44,7 @@ fun LiveFeedScreen() {
         JHint("If a new message doesn't change this time, its app didn't show a notification that Sentry can read.")
 
         SectionLabel("RECENT")
+        JHint("The first time is from the message to the reply. The AI line shows who was asked and how long each one took.")
         if (items.isEmpty()) JHint("Nothing in the last 24 hours.")
         Column {
             items.forEach {
@@ -73,6 +74,7 @@ internal fun LiveRow(item: LiveFeed.Item) {
         Column(Modifier.weight(1f)) {
             Text(item.sender, color = Ink.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             JHint(listOfNotNull(item.app, clockTime(item.at), took, item.detail.ifBlank { null }).joinToString(" · "))
+            if (item.ai.isNotEmpty()) JHint("AI: ${item.ai}")
         }
         Text(label, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }

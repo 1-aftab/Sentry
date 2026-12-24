@@ -18,6 +18,10 @@ sealed interface SubScreen {
     data object Rules : SubScreen
     data object System : SubScreen
     data object Models : SubScreen
+    data object Providers : SubScreen
+
+    /** One backup provider. */
+    data class Provider(val id: String) : SubScreen
     data object SystemAuth : SubScreen
     data object DataBackup : SubScreen
     data object About : SubScreen

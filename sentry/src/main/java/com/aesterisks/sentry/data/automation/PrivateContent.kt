@@ -98,12 +98,13 @@ object PrivateContent {
     private val URGENT = Regex(
         """\b(?:emergency|bachao|ambulance|heart attack|suicide|accident (?:ho ?ga?ya|hua|hogya)|(?:had|met with) an accident|""" +
             """(?:in|at) (?:the )?hospital|hospital (?:me|mein|le|jao|aao|aa jao)|help me|jaldi (?:call|phone|aao|aa)|""" +
-            """call me (?:urgently|asap|now|immediately|right now)|urgent (?:hai|call|help)|it'?s urgent)\b""",
+            """call me (?:urgently|asap|now|immediately|right now)|(?<!not )(?<!nothing )urgent(?:ly)?(?! nahi)|asap|""" +
+            """madad (?:karo|chahiye)|be ?hosh|unconscious|(?:tabiyat|tabiyet|halat|haalat) (?:bahut |bohot |zyada )?kharab)\b""",
         RegexOption.IGNORE_CASE,
     )
 
     /**
-     * Only used when Gemini can't judge a message, such as during quiet hours or without internet, to choose
+     * Only used when no AI can judge a message, such as during quiet hours or without internet, to choose
      * a loud notification over a quiet one. It never decides whether a message is answered while AI works.
      */
     fun looksUrgent(message: String): Boolean = URGENT.containsMatchIn(message)

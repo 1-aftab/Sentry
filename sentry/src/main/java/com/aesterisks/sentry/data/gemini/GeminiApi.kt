@@ -6,28 +6,23 @@ import com.aesterisks.sentry.data.activity.EventType
 import com.aesterisks.sentry.data.activity.Outcome
 import com.aesterisks.sentry.data.activity.QuotaClock
 import com.aesterisks.sentry.data.activity.QuotaLimit
+import com.aesterisks.sentry.data.ai.Health
+import com.aesterisks.sentry.data.ai.Http
+import com.aesterisks.sentry.data.ai.Providers
+import com.aesterisks.sentry.data.ai.ReplyAi
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.data.service.ProblemAlerts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONObject
 import java.io.IOException
-import java.net.ConnectException
-import java.net.NoRouteToHostException
-import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
-import kotlin.coroutines.resume
 
 /**
  * Text requests to Gemini for auto-replies and Chat. Every HTTP attempt, including retries,
@@ -38,10 +33,17 @@ object GeminiApi {
     private const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
     /** Google lists these with the text models, but they can't write replies. */
     private val NOT_FOR_TEXT = listOf("image", "tts", "audio", "robotics", "computer-use", "embedding")
+    private const val KEY_REJECTED = "rejected the API key"
     private const val MISSING_FOR_MS = 6 * 3_600_000L
 
-    /** [error] can come with a [text] when a streamed answer was cut off. */
-    data class Result(val text: String?, val model: String = "", val error: String = "")
+    /**
+     * [error] can come with a [text] when a streamed answer was cut off. [asked] is false when no
+     * request was made, and [resting] when that was only because every model has been failing.
+     */
+    data class Result(val text: String?, val model: String = "", val error: String = "", val asked: Boolean = true, val resting: Boolean = false)
+
+    /** Limits and failures belong to a model and key. */
+    fun healthKey(model: String, keyTag: String = ActivityLog.keyTag()): String = "gemini|$keyTag|$model"
 
     private class Reply(val status: Int, val body: String, val streamed: String? = null, val cutOff: Boolean = false)
 
@@ -51,19 +53,12 @@ object GeminiApi {
     /** Models that refuse to answer without reasoning, so the refusal costs one request, not one per reply. */
     private val needsThinking: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    private val client: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(45, TimeUnit.SECONDS)
-            .writeTimeout(10, TimeUnit.SECONDS)
-            .build()
-    }
-
     /**
      * @param budgetMs total time allowed, including every retry and model.
      * @param switchAfterMs how long to wait for a model while there is another one to try.
      * @param disableThinking asks the model to skip reasoning, which can otherwise use up the
      *   whole answer; dropped again when a model refuses the option.
+     * @param hasBackup another provider can answer instead, so don't wait for a limit to end.
      * @param payload builds the request, with the given "thinkingConfig" when there is one.
      * @param onText streams the answer: called with everything written so far.
      */
@@ -74,29 +69,38 @@ object GeminiApi {
         attemptTimeoutMs: Long,
         switchAfterMs: Long = attemptTimeoutMs,
         disableThinking: Boolean,
+        hasBackup: Boolean = false,
         onText: ((String) -> Unit)? = null,
         payload: (thinking: JSONObject?) -> String,
     ): Result {
-        val apiKey = SentryPreferences.liveApiKey.value.trim()
+        val apiKey = Providers.cleanKey(SentryPreferences.liveApiKey.value)
         val keyTag = ActivityLog.keyTag(apiKey)
         val started = System.currentTimeMillis()
         val deadline = started + budgetMs
         val limits = runCatching { ActivityLog.dao.limits(keyTag) }.getOrDefault(emptyList())
         val all = GeminiModels.list()
         val models = all.filterNot { started - (missing[it] ?: 0L) < MISSING_FOR_MS }.ifEmpty { all }
-        var error = "no response"
+        val today = QuotaClock.dayKey(started)
+        val open = models.filterNot { m -> limits.any { it.model == m && it.exhaustedDay == today } }
+        var usedUp = models.size - open.size
+        var error = if (open.isEmpty()) "daily limit reached" else "no response"
         var attempt = 0
-        var usedUp = 0
         var notFound = 0
 
-        for ((index, model) in models.withIndex()) {
-            val today = QuotaClock.dayKey(System.currentTimeMillis())
-            if (limits.any { it.model == model && it.exhaustedDay == today }) {
-                error = "daily limit reached"
-                usedUp++
-                continue
-            }
-            val timeout = if (index < models.lastIndex) minOf(switchAfterMs, attemptTimeoutMs) else attemptTimeoutMs
+        // An auto-reply is in a hurry, so it skips models that can't answer right now. Chat always tries.
+        val quick = platform != ActivityLog.CHAT
+        fun rest(model: String) = if (quick) Health.shared.rest(healthKey(model, keyTag)) else null
+        val ready = open.filter { rest(it) == null }
+        val failing = open.filter { rest(it)?.limit == false }
+        // Without a backup, models that kept failing are still worth a try, after the others.
+        val asked = if (hasBackup) ready else ready + failing
+        if (asked.isEmpty() && open.isNotEmpty()) {
+            if (failing.isNotEmpty()) return Result(null, error = "keeps failing", asked = false, resting = true)
+            error = "limit reached"
+        }
+
+        for ((index, model) in asked.withIndex()) {
+            val timeout = if (index < asked.lastIndex) minOf(switchAfterMs, attemptTimeoutMs) else attemptTimeoutMs
             val skipThinking = GeminiModels.skipThinking(model)
             var noThinking = disableThinking && skipThinking != null && model !in needsThinking
             var refusedNoThinking = false
@@ -105,19 +109,31 @@ object GeminiApi {
                 val left = deadline - System.currentTimeMillis()
                 if (left <= 0) return Result(null, error = "timed out")
                 attempt++
+                val askedAt = System.currentTimeMillis()
+                fun failed() {
+                    if (quick) Health.shared.failed(healthKey(model, keyTag), error)
+                }
+                suspend fun record(outcome: String, status: Int, reason: String) = ActivityLog.record(
+                    type = EventType.API_REQUEST, platform = platform, sender = sender, model = model,
+                    attempt = attempt, outcome = outcome, httpStatus = status, reason = reason,
+                    tookMs = System.currentTimeMillis() - askedAt,
+                )
 
                 val reply = try {
                     post(model, apiKey, payload(skipThinking.takeIf { noThinking }), minOf(left, timeout), onText)
                 } catch (e: CancellationException) {
-                    withContext(NonCancellable) {
-                        record(platform, sender, model, attempt, Outcome.CANCELLED, 0, "no longer needed")
+                    if (System.currentTimeMillis() - askedAt >= ReplyAi.NEXT_AFTER_MS) {
+                        error = "too slow"
+                        failed()
                     }
+                    withContext(NonCancellable) { record(Outcome.CANCELLED, 0, "no longer needed") }
                     throw e
                 } catch (e: IOException) {
-                    val outcome = if (neverSent(e)) Outcome.NO_CONNECTION else Outcome.FAILED
+                    val outcome = if (Http.neverSent(e)) Outcome.NO_CONNECTION else Outcome.FAILED
                     error = if (outcome == Outcome.NO_CONNECTION) "no internet" else "too slow or no connection"
-                    record(platform, sender, model, attempt, outcome, 0, error)
+                    record(outcome, 0, error)
                     if (outcome == Outcome.NO_CONNECTION) return Result(null, error = error)
+                    failed()
                     break
                 }
 
@@ -129,7 +145,9 @@ object GeminiApi {
                 if (text != null) {
                     if (refusedNoThinking) needsThinking += model
                     val cut = if (reply.cutOff) "the answer was cut off" else ""
-                    record(platform, sender, model, attempt, if (reply.cutOff) Outcome.FAILED else Outcome.OK, reply.status, cut)
+                    record(if (reply.cutOff) Outcome.FAILED else Outcome.OK, reply.status, cut)
+                    // The key works, so it no longer keeps the other models from being asked.
+                    models.filter { rest(it)?.reason == KEY_REJECTED }.forEach { Health.shared.ok(healthKey(it, keyTag)) }
                     ProblemAlerts.clear(ProblemAlerts.Problem.GEMINI)
                     ProblemAlerts.clear(ProblemAlerts.Problem.QUOTA)
                     return Result(text, model, cut)
@@ -143,11 +161,14 @@ object GeminiApi {
                 Log.w(TAG, "$model attempt $attempt: $error")
                 val quota = if (reply.status == 429) QuotaError.parse(reply.body) else QuotaError()
                 if (quota.daily) error = "daily limit reached"
-                record(platform, sender, model, attempt, Outcome.FAILED, reply.status, error)
+                record(Outcome.FAILED, reply.status, error)
 
                 when {
                     isKeyError(reply) -> {
-                        if (platform != ActivityLog.CHAT) ProblemAlerts.keyRejected(keyTag)
+                        if (quick) {
+                            ProblemAlerts.keyRejected(keyTag)
+                            models.forEach { Health.shared.broken(healthKey(it, keyTag), KEY_REJECTED) }
+                        }
                         return Result(null, error = "Gemini rejected the API key")
                     }
                     quota.daily -> {
@@ -176,40 +197,39 @@ object GeminiApi {
                         refusedNoThinking = reply.status == 400
                         noThinking = false
                     }
-                    (reply.status == 429 || reply.status == 503) && retries < 2 -> {
+                    reply.status == 429 || reply.status == 503 -> {
                         val wait = quota.retryDelayMs ?: (500L shl retries)
-                        if (System.currentTimeMillis() + wait >= deadline) break
+                        if (quick && reply.status == 429) {
+                            error = "limit reached"
+                            val until = System.currentTimeMillis() + (quota.retryDelayMs ?: 60_000L)
+                            Health.shared.limited(healthKey(model, keyTag), until, error)
+                        } else {
+                            failed()
+                        }
+                        // Someone else can answer sooner than this model.
+                        if (quick && (hasBackup || index < asked.lastIndex)) break
+                        if (retries >= 2 || System.currentTimeMillis() + wait >= deadline) break
                         retries++
                         delay(wait)
                     }
-                    else -> break
+                    else -> {
+                        failed()
+                        break
+                    }
                 }
             }
         }
-        if (platform != ActivityLog.CHAT) {
+        if (quick) {
             when (models.size) {
                 notFound -> ProblemAlerts.modelsMissing(all)
                 usedUp + notFound -> ProblemAlerts.quotaUsedUp()
             }
         }
-        return Result(null, error = error)
+        return Result(null, error = error, asked = attempt > 0)
     }
-
-    private suspend fun record(
-        platform: String, sender: String, model: String, attempt: Int,
-        outcome: String, status: Int, reason: String,
-    ) = ActivityLog.record(
-        type = EventType.API_REQUEST, platform = platform, sender = sender, model = model,
-        attempt = attempt, outcome = outcome, httpStatus = status, reason = reason,
-    )
 
     private fun isKeyError(r: Reply) = r.status == 401 || r.status == 403 ||
         (r.status == 400 && r.body.contains("API_KEY_INVALID"))
-
-    /** True when the connection failed before anything could reach Google. */
-    private fun neverSent(e: IOException): Boolean =
-        e is UnknownHostException || e is ConnectException || e is NoRouteToHostException ||
-            e.message?.startsWith("failed to connect", ignoreCase = true) == true
 
     // ---------------------------------------------------------------- checking models
 
@@ -218,7 +238,7 @@ object GeminiApi {
 
     /** Asks Google whether a model exists for this key. This only reads the model list and writes nothing. */
     suspend fun check(slot: GeminiModels.Slot): Check {
-        val apiKey = SentryPreferences.liveApiKey.value.trim()
+        val apiKey = Providers.cleanKey(SentryPreferences.liveApiKey.value)
         if (apiKey.isEmpty()) return Check(false, "Add your Gemini API key first")
         val model = slot.current
         val reply = try {
@@ -271,27 +291,8 @@ object GeminiApi {
     )
 
     private suspend fun execute(request: Request, timeoutMs: Long, onText: ((String) -> Unit)?): Reply =
-        suspendCancellableCoroutine { cont ->
-            val call = client.newCall(request)
-            call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
-            cont.invokeOnCancellation { call.cancel() }
-            call.enqueue(object : Callback {
-                override fun onFailure(call: Call, e: IOException) {
-                    if (cont.isActive) cont.resumeWith(kotlin.Result.failure(e))
-                }
-
-                override fun onResponse(call: Call, response: Response) {
-                    try {
-                        val reply = response.use {
-                            if (onText != null && it.isSuccessful) readStream(it, onText)
-                            else Reply(it.code, it.body?.string().orEmpty())
-                        }
-                        if (cont.isActive) cont.resume(reply)
-                    } catch (e: IOException) {
-                        if (cont.isActive) cont.resumeWith(kotlin.Result.failure(e))
-                    }
-                }
-            })
+        Http.send(request, timeoutMs) {
+            if (onText != null && it.isSuccessful) readStream(it, onText) else Reply(it.code, it.body?.string().orEmpty())
         }
 
     /** Reads server-sent events. A connection lost halfway keeps what was already written. */

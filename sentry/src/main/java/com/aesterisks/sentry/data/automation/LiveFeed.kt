@@ -21,10 +21,12 @@ object LiveFeed {
         val stage: Stage,
         /** When the message arrived. */
         val at: Long,
-        /** From arrival to sending, or null for replies from before the app started. */
+        /** From arrival to sending, or null when nothing was sent or it wasn't measured. */
         val tookMs: Long? = null,
         /** Why it was skipped or failed, or which kind of reply was sent. */
         val detail: String = "",
+        /** Which AI providers were asked and how long each took. */
+        val ai: String = "",
     )
 
     private const val MAX = 40
@@ -69,7 +71,9 @@ object LiveFeed {
             EventType.SEND_FAILED -> Stage.FAILED
             else -> Stage.SENT
         },
-        at = e.ts,
+        at = e.ts - e.tookMs,
+        tookMs = e.tookMs.takeIf { it > 0 },
+        ai = e.trace,
         detail = if (e.type == EventType.SKIPPED || e.type == EventType.SAFETY_BLOCKED || e.type == EventType.SEND_FAILED) {
             e.reason
         } else {

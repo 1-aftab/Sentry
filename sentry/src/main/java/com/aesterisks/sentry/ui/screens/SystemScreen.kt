@@ -33,13 +33,17 @@ fun SystemScreen() {
             JField("Gemini API key (AI Studio)", apiKey, secret = true) { SentryPreferences.liveApiKey.set(it.trim()) }
             JHint("Used for replies, chat and voice calls.")
         }
-        RowCard { PlainRow("Models") { SentryNav.open(SubScreen.Models) } }
+        RowCard {
+            PlainRow("Models") { SentryNav.open(SubScreen.Models) }
+            JDivider()
+            PlainRow("Backup providers") { SentryNav.open(SubScreen.Providers) }
+        }
 
         SectionLabel("NOTIFICATIONS")
         JCard {
             JSwitch(
                 title = "Problem alerts",
-                subtitle = "When a message could not be answered, Sentry can't see your messages, or Gemini stops working. " +
+                subtitle = "When a message could not be answered, Sentry can't see your messages, or the AI stops working. " +
                     "Emergencies always notify you",
                 checked = alerts,
             ) {

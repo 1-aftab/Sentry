@@ -28,7 +28,7 @@ private val SECTIONS = listOf(
     Section("Me", "Name, profile, example replies", Icons.Outlined.SmartToy, SubScreen.Me),
     Section("Apps", "Where Sentry replies, groups, tone", Icons.Outlined.Layers, SubScreen.Apps),
     Section("Rules", "Flagged sentences, people, quiet hours", Icons.Outlined.Lock, SubScreen.Rules),
-    Section("System", "API key, models, permissions, backup", Icons.Outlined.Settings, SubScreen.System),
+    Section("System", "API keys, models, permissions, backup", Icons.Outlined.Settings, SubScreen.System),
 )
 
 /** Every page with the words people may look for. */
@@ -41,9 +41,10 @@ private val PAGES = listOf(
     Page("Flagged sentences", "safety sensitive deflect alert emergency otp code password", SubScreen.FlaggedSentences),
     Page("People", "exclude contacts vip notes who gets replies", SubScreen.People),
     Page("Quiet hours and limit", "schedule night pause time hourly bot loop", SubScreen.Schedule),
-    Page("AI replies", "fallback template without ai", SubScreen.ReplyMode),
+    Page("AI replies", "fallback template without ai time gap minutes", SubScreen.ReplyMode),
     Page("System", "gemini api key problem alerts notifications", SubScreen.System),
     Page("Models", "gemini model test voice name", SubScreen.Models),
+    Page("Backup providers", "groq openrouter openai other ai api key order test", SubScreen.Providers),
     Page("Permissions", "battery microphone contacts notification access autostart", SubScreen.SystemAuth),
     Page("Backup", "export import restore data", SubScreen.DataBackup),
     Page("Report, quota and records", "daily report activity retention delete history", SubScreen.ActivitySettings),

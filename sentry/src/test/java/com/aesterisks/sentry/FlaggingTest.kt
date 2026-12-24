@@ -1,6 +1,8 @@
 package com.aesterisks.sentry
 
+import com.aesterisks.sentry.data.ai.OpenAiApi
 import com.aesterisks.sentry.data.automation.Decision
+import com.aesterisks.sentry.data.automation.FallbackRule
 import com.aesterisks.sentry.data.automation.FlagAction
 import com.aesterisks.sentry.data.automation.FlagRule
 import com.aesterisks.sentry.data.automation.FlagRules
@@ -63,8 +65,24 @@ class FlaggingTest {
     @Test fun `possible emergencies are loud even without the AI`() {
         listOf("Bhai accident ho gaya", "I'm in the hospital", "call me urgently", "bachao", "jaldi phone karo", "it's urgent")
             .forEach { assertTrue(it, PrivateContent.looksUrgent(it)) }
-        listOf("Did you see the police scene in that movie?", "kya chal raha hai", "accident scene mast tha")
+        listOf("papa ki tabiyat bahut kharab hai", "bhai urgent hai", "behosh ho gaya", "please call asap", "madad chahiye")
+            .forEach { assertTrue(it, PrivateContent.looksUrgent(it)) }
+        listOf("Did you see the police scene in that movie?", "kya chal raha hai", "accident scene mast tha", "nothing urgent, just hi", "koi urgent nahi hai")
             .forEach { assertFalse(it, PrivateContent.looksUrgent(it)) }
+    }
+
+    @Test fun `one fallback reply per chat and gap, and none in an emergency`() {
+        val min = 60_000L
+        val now = 1_000_000 * min
+        fun next(minutesAgo: Long, gap: Int, urgent: Boolean = false) = FallbackRule.next(urgent, now - minutesAgo * min, now, gap)
+        assertEquals(FallbackRule.Step.SEND, FallbackRule.next(false, 0, now, 30))
+        assertEquals(FallbackRule.Step.TELL_OWNER, next(29, 30))
+        assertEquals(FallbackRule.Step.SEND, next(30, 30))
+        assertEquals(FallbackRule.Step.TELL_OWNER, next(9, 10))
+        // "Off" means no waiting time.
+        assertEquals(FallbackRule.Step.SEND, next(0, 0))
+        FallbackRule.GAPS.forEach { assertEquals(FallbackRule.Step.TELL_OWNER_LOUDLY, next(500, it, urgent = true)) }
+        assertEquals(30, SentryPreferences.fallbackGapMins.default)
     }
 
     @Test fun `only a clear answer from the AI is used`() {
@@ -88,6 +106,16 @@ class FlaggingTest {
         assertEquals("application/json", config.getString("responseMimeType"))
         val actions = config.getJSONObject("responseSchema").getJSONObject("properties").getJSONObject("action").getJSONArray("enum")
         assertEquals(FlagAction.entries.map { it.id }, (0 until actions.length()).map(actions::getString))
+    }
+
+    @Test fun `every provider gets the same instructions and answer format`() {
+        val prompt = ReplyPrompt.build("WhatsApp", "Rahul", false, emptyList(), listOf(ReplyPrompt.Line("them", "ghar wale kaise hain")))
+        assertTrue("QUESTIONS ABOUT THE OWNER" in prompt.system && "SAFETY RULES" in prompt.system)
+        val gemini = JSONObject(ReplyPrompt.payload(prompt, null)).getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text")
+        val backup = JSONObject(OpenAiApi.payload("https://a.example/v1", "m", prompt, plain = false))
+            .getJSONArray("messages").getJSONObject(0).getString("content")
+        assertTrue(backup.startsWith(gemini))
+        assertEquals(Decision.schema().getJSONObject("properties").keys().asSequence().toSet(), Decision.jsonSchema().getJSONObject("properties").keys().asSequence().toSet())
     }
 
     @Test fun `the owner's sentences reach the AI`() {

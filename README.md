@@ -23,14 +23,15 @@ Sentry reads incoming message notifications and answers them for you through the
 
 - **Auto-reply** for WhatsApp and WhatsApp Business. Telegram, Instagram, Messenger, Snapchat and Discord can be switched on. Each app has its own page with tone, groups and cooldown.
 - **Replies in your style.** Write a profile of up to 3,500 characters about yourself, add up to 20 example messages with your replies, and set tone, length, emoji use, humour and language.
-- **Judges what a message means,** not single words. Ordinary messages get a reply, personal questions get your own deflection line, and emergencies notify you at once.
+- **Backup AI providers.** Add Groq, OpenRouter or any other service with an OpenAI-compatible API. They answer when Gemini is slow, has no quota left or fails.
+- **Judges what a message means,** not single words. Ordinary messages get a reply, sensitive or serious private questions get your own deflection line, and emergencies notify you at once.
 - **Flagged sentences.** Write an example sentence and choose what happens when a message means the same.
 - **You choose who gets replies:** everyone, except the people and groups on your exclude list.
 - **Separate chats.** Every chat has its own memory. Private chats are never used in group replies, and several quick texts get one combined reply.
 - **Group chats:** off, only when a message has your name or your @ or continues a recent thread, or always.
 - **Pacing:** an optional cooldown per person (VIPs skip it), an hourly limit per chat, and quiet hours. The cooldown and the limit are off by default.
-- **Fallback replies** that rotate when AI is off or no key is set. Only texts you can edit are used.
-- **Live feed** of each message: received, writing, sent or skipped, with the reason.
+- **Fallback replies** that you write yourself, for when no AI can answer or its reply was not safe to send. You choose the time between two of them in one chat.
+- **Live feed** of each message: received, writing, sent or skipped, with the reason, the time it took and which AI was asked.
 - **Problem alerts** when a message could not be answered, when Sentry can't see your messages, or when the Gemini key, models or daily quota stop working.
 - **AI chat** that can also summarise today's replies. Save, search, pin, rename and delete chats, or turn saving off.
 - **Live voice calls** with Gemini.
@@ -56,7 +57,7 @@ Sentry is not on the Play Store, so Play Protect may show a warning. Only instal
 
 ## Setup
 
-1. **Add your key.** Open **Settings → System** and paste it. **Models → Test models** shows whether it works. Without a key, only the fallback replies work.
+1. **Add your key.** Open **Settings → System** and paste it. **Models → Test models** shows whether it works. Without any key, only the fallback replies work.
 2. **Tell it about you.** Under **Settings → Me**, add your name, a profile and some example replies.
 3. **Allow notification access.** Open **Replies → Open permissions** and grant it. This is what lets Sentry see and answer messages.
 4. **Allow unrestricted battery** on the same screen, so Android doesn't stop Sentry in the background. Some brands also need auto-start.
@@ -64,6 +65,18 @@ Sentry is not on the Play Store, so Play Protect may show a warning. Only instal
 6. **Turn it on.** Tap **Resume** on the Replies tab.
 
 > **"Restricted setting" message on Android 13 or newer?** Open Android **Settings → Apps → Sentry**, tap **⋮** at the top right, choose **Allow restricted settings**, then grant notification access again.
+
+## Backup AI providers
+
+Gemini always answers first. You can add other services for when it can't:
+
+1. Open **Settings → System → Backup providers** and tap **Groq**, **OpenRouter** or **Other service**.
+2. Paste the key from that service. For another service, also enter its address (it must start with `https://`) and a model name.
+3. Tap **Test**. Add more services if you like, and use **Move up** to change their order.
+
+For each message, Sentry asks the next provider as soon as one fails, or when it hasn't answered after 3 seconds. The first valid answer is sent and the others are dropped, so a message never gets two replies. After 10 seconds in total, Sentry stops waiting. A provider whose limit is used up is skipped until the limit resets, and one that keeps failing is skipped for a while.
+
+Backup providers are only used for auto-replies. Chat and voice calls stay on Gemini. Free plans have small limits that change often, so check them on the provider's website.
 
 ## Updating
 
@@ -77,9 +90,10 @@ Sentry tells you when its models stop working. Open **Settings → System → Mo
 
 ## Before you turn it on
 
-- **Personal questions get a deflection reply** when your profile does not answer them, such as *"Not something I can answer. That's for Aftab."* You can change these lines and your name.
-- **Codes, passwords, and card or bank details get no reply.** Sentry looks for them on your phone, never sends those messages to Gemini and does not save their text. The check looks for common patterns, so it can miss some.
-- **If Gemini fails, nothing is sent.** You get a notification instead. The same happens when a reply would promise something, agree to pay or confirm a meeting.
+- **Sensitive questions get a deflection reply.** This covers things like income, address, relationships or a serious illness. An example is *"Not something I can answer. That's for Aftab."* You can change these lines and your name. Casual questions about family, studies, health or mood get a short normal reply.
+- **Sentry should not make up facts about you.** When your profile has no answer, it stays vague or asks back. This works most of the time, but an AI can still guess. The more your profile says, the better.
+- **Codes, passwords, and card or bank details get no reply.** Sentry looks for them on your phone, never sends those messages to any AI and does not save their text. The check looks for common patterns, so it can miss some.
+- **If no AI can answer, a fallback reply is sent.** The same happens when the AI's reply would promise something, agree to pay or confirm a meeting. Each chat gets at most one fallback reply in 30 minutes, which you can change under **Replies → AI replies**. In between you get a notification. If the message looks urgent, you get an alert and no fallback is sent.
 - **Your profile can appear in replies.** Leave out anything your contacts should not know.
 - **AI replies don't say they are AI.** They are written as if you typed them, so consider telling the people you talk to.
 - **AI makes mistakes.** Check the daily activity in **Stats** from time to time.
@@ -92,10 +106,11 @@ Sentry tells you when its models stop working. Open **Settings → System → Mo
 
 - Sentry has no server, account, ads or analytics.
 - When AI replies are on, the message, the sender's name, up to 24 recent messages from that chat, your profile and example replies and, in private chats, any notes you saved are sent to **Google's Gemini API** using your key. Chat and voice calls also go to Gemini. Google's terms apply.
+- If you add backup providers, the same data goes to them when they are asked for a reply, under their own terms. Without any, nothing is sent to anyone but Google.
 - Message records and chat memory stay on your phone. Their text is encrypted, left out of phone backups, and deleted after 30 days by default. You can choose 7 days, 90 days or forever, or delete them at any time.
 - In Chat, asking about your messages (such as "summarise today's replies") also sends today's records, with names and texts, to Gemini.
-- Your key, settings and AI chats are in the app's private storage. The key and chats are left out of Android's own backup, so you need to enter the key again on a new phone.
-- Exported settings files leave out your API key unless you switch it on. **Don't share a file that includes it.**
+- Your keys, settings and AI chats are in the app's private storage. The keys and chats are left out of Android's own backup, so you need to enter the keys again on a new phone.
+- Exported settings files leave out your API keys unless you switch it on. **Don't share a file that includes them.**
 
 | Permission | Why |
 |---|---|
@@ -104,7 +119,7 @@ Sentry tells you when its models stop working. Open **Settings → System → Mo
 | Contacts (optional) | Import people into your lists and match saved contacts |
 | Notifications | Show status, the Pause button, the daily report and problem alerts |
 | Ignore battery optimisation | Keep replies working in the background |
-| Internet | Connect to Gemini |
+| Internet | Connect to Gemini and the backup providers you add |
 
 ## Troubleshooting
 
@@ -113,7 +128,7 @@ Sentry tells you when its models stop working. Open **Settings → System → Mo
 | No replies are sent | Check that Replies says **On**, notification access is granted, and WhatsApp notifications are enabled |
 | It stops after a while | Allow unrestricted battery and auto-start. If Replies says it is not connected, turn notification access off and on again |
 | One app gets no replies | Open **Replies → All recent messages**. If a new message doesn't change **Last message seen** for that app, the app didn't show a notification Sentry can read |
-| "Not answered" notifications | The notification names the reason. For the key, models or quota, use **Settings → System → Models → Test models** |
+| "Not answered" notifications | The notification names the reason. **Replies → All recent messages** shows which AI was asked and what went wrong. For the Gemini key, models or quota, use **Settings → System → Models → Test models** |
 | It replied once, then went quiet | Open **Stats → Today**. Every skipped message shows its reason, such as a cooldown or a group message that doesn't mention you |
 | Some messages are never answered on Android 15 or newer | Android hides notifications that seem to contain a code, sometimes including ordinary messages with numbers or from unsaved numbers. Stats lists them as skipped. Turning off Android's **Enhanced notifications** stops this, but then every app with notification access can read your OTP codes, and you lose Android's suggested replies |
 | "App not installed" when updating | The installed copy came from a different source, or it is a newer version |
@@ -126,7 +141,7 @@ Found a bug? [Open an issue](https://github.com/1-aftab/Sentry/issues) with your
 |---|---|
 | Language | Kotlin 2.3, coroutines and StateFlow |
 | Interface | Jetpack Compose, Material 3, Manrope typeface |
-| AI | Google Gemini REST API for text, Gemini Live over WebSocket for voice |
+| AI | Google Gemini REST API for text, Gemini Live over WebSocket for voice, optional OpenAI-compatible APIs as backup |
 | Networking | OkHttp 4 |
 | Records | Room database, text encrypted with an Android Keystore key |
 | Messaging | Android `NotificationListenerService` and `RemoteInput` |
@@ -146,12 +161,12 @@ cd Sentry
 
 The APK is written to `sentry/build/outputs/apk/debug/`. It is signed with your own debug key, so it can't be installed over an official release. It installs next to it as **Sentry Debug**.
 
-The debug build also has a **Notification check** app icon. It shows every field of the notifications Sentry supports and whether they have a reply button. It is not part of the released app. Each version has it as a separate pre-release, `v1.7.1-debug` for example.
+The debug build also has a **Notification check** app icon. It shows every field of the notifications Sentry supports and whether they have a reply button. It is not part of the released app. Each version has it as a separate pre-release, `v1.8.0-debug` for example.
 
 <details>
 <summary><b>Releasing a new version (maintainer)</b></summary>
 
-1. In `sentry/version.json`, raise `version_name` (for example `1.7.2`) **and** `version_code` (`11` → `12`), then update `release_notes` and `changelog`.
+1. In `sentry/version.json`, raise `version_name` (for example `1.8.1`) **and** `version_code` (`12` → `13`), then update `release_notes` and `changelog`.
 2. Merge to `main`.
 
 GitHub Actions builds the APK, checks its version and signature, and publishes it as a new release. Existing releases are never changed or deleted. The APK is attached to the release only, so it uses no Actions artifact storage.

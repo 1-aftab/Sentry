@@ -49,6 +49,7 @@ internal fun eventLabel(type: String): String = when (type) {
     EventType.FALLBACK_REPLY -> "Fallback reply"
     EventType.SAFETY_REPLY -> "Deflected"
     EventType.API_REQUEST -> "API request"
+    EventType.BACKUP_REQUEST -> "Backup AI request"
     EventType.FLAGGED -> "Flagged"
     EventType.SAFETY_BLOCKED -> "Left for you"
     EventType.SKIPPED -> "Skipped"

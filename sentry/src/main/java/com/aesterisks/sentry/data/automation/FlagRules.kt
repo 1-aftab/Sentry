@@ -4,7 +4,7 @@ import com.aesterisks.sentry.data.prefs.SentryPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** What Sentry does with a message. [id] is what Gemini answers with. */
+/** What Sentry does with a message. [id] is what the AI answers with. */
 enum class FlagAction(val id: String, val label: String) {
     REPLY("reply", "Reply"),
     DEFLECT("deflect", "Deflect"),
@@ -48,17 +48,35 @@ object FlagRules {
     }.toString()
 }
 
-/** Gemini's answer: what to do, why, and the text to send. */
+/** The AI's answer: what to do, why, and the text to send. */
 class Decision(val action: FlagAction, val reason: String, val reply: String) {
     companion object {
         /** Null when the answer can't be trusted: broken JSON, an unknown action, or a reply without text. */
         fun parse(answer: String): Decision? {
-            val json = runCatching { JSONObject(answer.trim()) }.getOrNull() ?: return null
+            // Some models put their reasoning first or wrap the JSON in a code block.
+            val bare = answer.substringAfterLast("</think>").trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+            val json = runCatching { JSONObject(bare) }.getOrNull() ?: return null
             val action = FlagAction.of(json.optString("action")) ?: return null
             val reply = (json.opt("reply") as? String).orEmpty().trim().removeSurrounding("\"").trim().take(600)
             if (action == FlagAction.REPLY && reply.isEmpty()) return null
             val reason = SentryAutoReplyHelper.sanitizeText(json.opt("reason") as? String).take(120)
             return Decision(action, reason, reply)
+        }
+
+        /** The same format as [schema], in the notation of OpenAI-compatible APIs. */
+        fun jsonSchema(): JSONObject {
+            fun text() = JSONObject().put("type", "string")
+            return JSONObject()
+                .put("type", "object")
+                .put(
+                    "properties",
+                    JSONObject()
+                        .put("action", text().put("enum", JSONArray(FlagAction.entries.map { it.id })))
+                        .put("reason", text())
+                        .put("reply", text()),
+                )
+                .put("required", JSONArray(listOf("action", "reason", "reply")))
+                .put("additionalProperties", false)
         }
 
         /** The answer format, enforced by Gemini. */

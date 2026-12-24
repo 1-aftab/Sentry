@@ -7,11 +7,11 @@ import java.util.Locale
  * messages, but a message that is clearly complete doesn't need the full wait.
  */
 object ReplyTiming {
-    const val FINISHED_MS = 1_000L
-    const val UNSURE_MS = 2_000L
+    const val FINISHED_MS = 500L
+    const val UNSURE_MS = 1_500L
 
-    /** Gemini starts this long after the last text. Quick follow-ups then cost no extra request. */
-    const val FINISHED_DRAFT_MS = 300L
+    /** The AI starts this long after the last text. Quick follow-ups then cost no extra request. */
+    const val FINISHED_DRAFT_MS = 250L
     const val UNSURE_DRAFT_MS = 800L
 
     /** Words that promise more. */
