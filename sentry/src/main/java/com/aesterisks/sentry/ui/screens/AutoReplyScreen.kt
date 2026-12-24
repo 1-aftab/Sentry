@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.aesterisks.sentry.data.automation.LiveFeed
 import com.aesterisks.sentry.data.automation.SentryAutoReplyHelper
 import com.aesterisks.sentry.data.automation.SentryAutoReplyManager
+import com.aesterisks.sentry.data.prefs.AppRules
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.theme.Ink
 import com.aesterisks.sentry.ui.components.JDivider
@@ -53,11 +54,9 @@ fun AutoReplyScreen() {
     val context = LocalContext.current
     val enabled by SentryPreferences.autoReplyEnabled.state.collectAsState()
     val listenerConnected by SentryAutoReplyManager.listenerConnected.collectAsState()
-    val appsRaw by SentryPreferences.appsEnabled.state.collectAsState()
-    val cooldownSecs by SentryPreferences.cooldownSecs.state.collectAsState()
+    val appsRaw by SentryPreferences.appSettings.state.collectAsState()
     val excludedRaw by SentryPreferences.excludedContacts.state.collectAsState()
     val aiDraft by SentryPreferences.aiDraft.state.collectAsState()
-    val scheduleEnabled by SentryPreferences.scheduleEnabled.state.collectAsState()
 
     val pm = remember(context) { context.getSystemService(Context.POWER_SERVICE) as PowerManager }
     var batteryOk by remember { mutableStateOf(pm.isIgnoringBatteryOptimizations(context.packageName)) }
@@ -78,23 +77,7 @@ fun AutoReplyScreen() {
         }
     }
 
-    val appNames = remember(appsRaw) {
-        appsRaw.split(',').mapNotNull { pkg ->
-            when (pkg.trim()) {
-                "com.whatsapp" -> "WhatsApp"
-                "com.whatsapp.w4b" -> "Business"
-                "org.telegram.messenger" -> "Telegram"
-                "com.instagram.android" -> "Instagram"
-                else -> null
-            }
-        }
-    }
-
-    val cooldownLabel = when {
-        cooldownSecs == 0 -> if (scheduleEnabled) "Quiet hours on" else "Off"
-        cooldownSecs < 60 -> "${cooldownSecs}s"
-        else -> "${cooldownSecs / 60} min"
-    }
+    val appNames = remember(appsRaw) { AppRules.switchedOn(appsRaw).map { it.name } }
 
     Column(
         modifier = Modifier
@@ -170,36 +153,15 @@ fun AutoReplyScreen() {
         JDivider()
 
         // plain setting rows
-        PlainRow(
-            title = "Who gets replies",
-            value = SentryAutoReplyHelper.parseContacts(excludedRaw).size.let {
-                if (it == 0) "Everyone" else "Everyone except $it"
-            },
-            onClick = { SentryNav.open(SubScreen.WhoGetsReplies) },
-        )
+        PlainRow("Apps", if (appNames.isEmpty()) "None" else appNames.joinToString(", ")) { SentryNav.open(SubScreen.Apps) }
         JDivider()
-        PlainRow(
-            title = "Apps and groups",
-            value = if (appNames.isEmpty()) "None" else appNames.joinToString(", "),
-            onClick = { SentryNav.open(SubScreen.AppsGroups) },
-        )
+        PlainRow("People", peopleLabel(SentryAutoReplyHelper.parseContacts(excludedRaw).size)) { SentryNav.open(SubScreen.People) }
         JDivider()
-        PlainRow(
-            title = "Reply style",
-            value = if (aiDraft) "AI" else "Fallback",
-            onClick = { SentryNav.open(SubScreen.AiReplyBehaviour) },
-        )
+        PlainRow("Flagged sentences") { SentryNav.open(SubScreen.FlaggedSentences) }
         JDivider()
-        PlainRow(
-            title = "Cooldown and quiet hours",
-            value = cooldownLabel,
-            onClick = { SentryNav.open(SubScreen.SchedulesCooldown) },
-        )
+        PlainRow("Quiet hours", quietHoursLabel()) { SentryNav.open(SubScreen.Schedule) }
         JDivider()
-        PlainRow(
-            title = "Flagged sentences",
-            onClick = { SentryNav.open(SubScreen.FlaggedSentences) },
-        )
+        PlainRow("AI replies", if (aiDraft) "On" else "Off") { SentryNav.open(SubScreen.ReplyMode) }
         JDivider()
 
         LivePreview()

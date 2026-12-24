@@ -68,7 +68,7 @@ object SentryVoiceManager : GeminiLiveWebSocket.Listener {
         if (_phase.value != Phase.IDLE) return
         val apiKey = SentryPreferences.liveApiKey.value.trim()
         if (apiKey.isBlank()) {
-            _lastError.value = "Add your Gemini API key first, in Settings, AI and personality."
+            _lastError.value = "Add your Gemini API key first, in Settings, System."
             return
         }
         _lastError.value = null

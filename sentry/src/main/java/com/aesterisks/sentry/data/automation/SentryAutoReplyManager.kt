@@ -17,6 +17,7 @@ import com.aesterisks.sentry.data.activity.EventType
 import com.aesterisks.sentry.data.activity.SecretBox
 import com.aesterisks.sentry.data.activity.TotalName
 import com.aesterisks.sentry.data.gemini.GeminiApi
+import com.aesterisks.sentry.data.prefs.AppRules
 import com.aesterisks.sentry.data.prefs.OwnerProfile
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.data.service.AttentionAlerts
@@ -156,11 +157,10 @@ object SentryAutoReplyManager {
     /** Android hid the text, so Sentry can't answer. It is recorded, or the message would seem lost. */
     fun onHidden(notificationKey: String, packageName: String, time: Long) {
         inbox.trySend {
-            val apps = SentryPreferences.appsEnabled.value.split(',').map { it.trim() }
             val chat = chatByNotification[notificationKey]
             // The app also posts the notification again to show Sentry's own reply.
             val ownReply = chat != null && System.currentTimeMillis() - chat.repliedAt < 5_000L
-            if (SentryPreferences.autoReplyEnabled.value && packageName in apps && !ownReply &&
+            if (SentryPreferences.autoReplyEnabled.value && AppRules.of(packageName).on && !ownReply &&
                 time >= maxOf(SentryPreferences.enabledAt.value, SentryPreferences.ignoreBefore.value)
             ) {
                 val app = SentryAutoReplyHelper.appName(packageName)
@@ -181,8 +181,8 @@ object SentryAutoReplyManager {
     // ---------------------------------------------------------------- incoming
 
     private suspend fun ingest(post: Post) {
-        val apps = SentryPreferences.appsEnabled.value.split(',').map { it.trim() }
-        if (post.packageName !in apps) return
+        val settings = AppRules.of(post.packageName)
+        if (!settings.on) return
 
         val now = System.currentTimeMillis()
         val isInstagram = SentryAutoReplyHelper.isInstagram(post.packageName)
@@ -254,8 +254,8 @@ object SentryAutoReplyManager {
         val unseen = allowed.filter(::isNew)
         if (unseen.isEmpty()) return
 
-        if (isGroup && !groupMessageIsForUs(chat, unseen, now)) {
-            val reason = if (SentryPreferences.groupReplyMode.value == "off") "Group replies are off" else "Group message without an @mention"
+        if (isGroup && !groupMessageIsForUs(settings.groups, chat, unseen, now)) {
+            val reason = if (settings.groups == "off") "Group replies are off" else "Group message without an @mention"
             unseen.filter { it.time >= oldest }.forEach { skip(chat, it, reason, keepText = false) }
             return
         }
@@ -283,7 +283,7 @@ object SentryAutoReplyManager {
             SentryPreferences.scheduleEnd.value,
         )
         val vips = SentryAutoReplyHelper.parseContacts(SentryPreferences.vipContacts.value)
-        val cooldownMs = SentryPreferences.cooldownSecs.value * 1000L
+        val cooldownMs = settings.cooldownSecs * 1000L
         val (skipped, accepted) = messages.partition { m ->
             val coolingDown = now - (chat.repliedTo[m.sender] ?: 0L) < cooldownMs &&
                 (isGroup || !SentryAutoReplyHelper.isListed(vips, m.sender))
@@ -327,8 +327,8 @@ object SentryAutoReplyManager {
     }
 
     /** "directed" answers a group only on an @mention or while a recent thread continues. */
-    private fun groupMessageIsForUs(chat: Chat, messages: List<Incoming>, now: Long): Boolean =
-        when (SentryPreferences.groupReplyMode.value) {
+    private fun groupMessageIsForUs(mode: String, chat: Chat, messages: List<Incoming>, now: Long): Boolean =
+        when (mode) {
             "off" -> false
             "directed" -> messages.any { '@' in it.text } || now - chat.repliedAt < GROUP_THREAD_MS
             else -> true
@@ -594,7 +594,7 @@ object SentryAutoReplyManager {
                 SecretBox.decrypt(row.text)?.takeUnless(PrivateContent::isSecret)?.let { ReplyPrompt.Line(name, it) }
             }
         val incoming = batch.map { ReplyPrompt.Line(if (chat.isGroup) it.sender else "them", it.text) }
-        val prompt = ReplyPrompt.build(chat.app, chat.name, chat.isGroup, history, incoming)
+        val prompt = ReplyPrompt.build(chat.app, chat.name, chat.isGroup, history, incoming, AppRules.of(chat.packageName).tone)
         val result = GeminiApi.generate(
             platform = chat.app, sender = batch.last().sender,
             budgetMs = 15_000, attemptTimeoutMs = 10_000, switchAfterMs = SLOW_MODEL_MS, disableThinking = true,

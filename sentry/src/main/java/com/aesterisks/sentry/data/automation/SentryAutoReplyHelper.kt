@@ -8,9 +8,6 @@ import java.util.Locale
  */
 object SentryAutoReplyHelper {
 
-    const val WHATSAPP_PACKAGE = "com.whatsapp"
-    const val WHATSAPP_BUSINESS_PACKAGE = "com.whatsapp.w4b"
-    const val INSTAGRAM_PACKAGE = "com.instagram.android"
     const val DEFAULT_FALLBACK_TEMPLATE = "Abhi busy hoon, thodi der mein baat karta hoon."
 
     private val BIDI_REGEX = Regex("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]")
@@ -37,18 +34,12 @@ object SentryAutoReplyHelper {
     )
 
     fun isWhatsApp(packageName: String): Boolean =
-        packageName == WHATSAPP_PACKAGE || packageName == WHATSAPP_BUSINESS_PACKAGE
+        packageName == ChatApps.WHATSAPP || packageName == ChatApps.WHATSAPP_BUSINESS
 
-    fun isInstagram(packageName: String): Boolean = packageName == INSTAGRAM_PACKAGE
+    fun isInstagram(packageName: String): Boolean = packageName == ChatApps.INSTAGRAM
 
     /** Name shown in Stats and the daily report. */
-    fun appName(packageName: String): String = when (packageName) {
-        WHATSAPP_PACKAGE -> "WhatsApp"
-        WHATSAPP_BUSINESS_PACKAGE -> "WhatsApp Business"
-        "org.telegram.messenger" -> "Telegram"
-        INSTAGRAM_PACKAGE -> "Instagram"
-        else -> packageName.substringAfterLast('.')
-    }
+    fun appName(packageName: String): String = ChatApps.find(packageName)?.name ?: packageName.substringAfterLast('.')
 
     fun sanitizeText(raw: String?): String {
         if (raw.isNullOrBlank()) return ""

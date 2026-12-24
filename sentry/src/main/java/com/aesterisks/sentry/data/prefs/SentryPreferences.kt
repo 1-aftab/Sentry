@@ -14,6 +14,8 @@ import org.json.JSONObject
  * Compose screens update instantly. Reads are safe from any thread.
  */
 object SentryPreferences {
+    private const val UNSET = "-"
+
     private var sp: SharedPreferences? = null
 
     /** The API key has its own file, which is left out of Android's cloud backup. */
@@ -111,6 +113,17 @@ object SentryPreferences {
             }
             styleExamples.set("")
         }
+        val apps = oldApps.value.takeIf { it != UNSET }
+        val groups = oldGroupMode.value.takeIf { it != UNSET }
+        val cooldown = oldCooldown.value.takeIf { it >= 0 }
+        if (apps != null || groups != null || cooldown != null) {
+            appSettings.set(AppRules.fromOldSettings(appSettings.value, apps, groups, cooldown))
+            oldApps.set(UNSET)
+            oldGroupMode.set(UNSET)
+            oldCooldown.set(-1)
+        }
+        // This choice only said to use the behaviour text, which now always counts.
+        if (commStyle.value == "custom") commStyle.set("auto")
     }
 
     private val DEFLECT_LINES_1_7_0 = """
@@ -135,15 +148,15 @@ object SentryPreferences {
     val autoReplyEnabled = pref("auto_reply_enabled", false)
     /** When auto-reply was last switched on. Older messages are not answered on a catch-up. */
     val enabledAt = pref("enabled_at", 0L)
-    /** Gap between replies to one person. 0 = off. */
-    val cooldownSecs = pref("cooldown_secs", 0)
     val excludedContacts = pref("excluded_contacts", "")
-    /** Packages the engine listens to (WhatsApp on by default). */
-    val appsEnabled = pref("apps_enabled", "com.whatsapp,com.whatsapp.w4b")
+    /** Settings of each app as JSON. See AppRules. */
+    val appSettings = pref("app_settings", AppRules.DEFAULT)
+    /** One setting for all apps, before 1.7.1. Moved to [appSettings], then unset. */
+    private val oldApps = pref("apps_enabled", UNSET)
+    private val oldGroupMode = pref("group_reply_mode", UNSET)
+    private val oldCooldown = pref("cooldown_secs", -1)
     /** The owner's Instagram usernames, one per line, learned from Sentry's own replies. */
     val instagramUsernames = pref("instagram_usernames", "")
-    /** Reply in group chats only when the message is clearly directed at us. */
-    val groupReplyMode = pref("group_reply_mode", "directed")
 
     // ---- AI drafting
     val aiDraft = pref("ai_draft", true)
@@ -206,10 +219,10 @@ object SentryPreferences {
     /** Per-contact private notes as JSON {senderKey: note} — injected into AI drafts. */
     val contactNotes = pref("contact_notes", "{}")
 
-    // ---- Part 4: personality & behaviour (no forced defaults) ----
+    // ---- writing style
     /** Custom behaviour description — the Personality field. */
     val personalityText = pref("personality_text", "")
-    /** auto | casual | formal | professional | friendly | reserved | custom */
+    /** auto | casual | formal | professional | friendly | reserved */
     val commStyle = pref("comm_style", "auto")
     /** off | subtle | frequent */
     val humour = pref("humour", "off")
@@ -250,11 +263,14 @@ object SentryPreferences {
         )
     }
 
+    /** Read from old backups, never written to new ones. */
+    private val oldSettings: Set<Pref<*>> by lazy { setOf(styleExamples, oldApps, oldGroupMode, oldCooldown) }
+
     /** Every setting as a shareable JSON backup. The API key is only in it when asked for. */
     fun backupJson(includeKey: Boolean): String {
         val arr = JSONArray()
         all.forEach { p ->
-            if (p in deviceOnly || (p.secret && !includeKey)) return@forEach
+            if (p in deviceOnly || p in oldSettings || (p.secret && !includeKey)) return@forEach
             val o = JSONObject().put("k", p.key)
             when (val v = p.value) {
                 is Boolean -> o.put("t", "b").put("v", v)

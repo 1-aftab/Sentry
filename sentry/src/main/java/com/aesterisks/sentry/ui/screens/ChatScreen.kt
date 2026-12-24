@@ -152,7 +152,7 @@ fun ChatScreen() {
                         "Add your Gemini API key to chat.", color = Ink.warning, fontSize = 13.sp,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { SentryNav.open(SubScreen.AiPersonality) }) { Text("Add key", color = Ink.accent) }
+                    TextButton(onClick = { SentryNav.open(SubScreen.System) }) { Text("Add key", color = Ink.accent) }
                 }
             }
             InputBar(

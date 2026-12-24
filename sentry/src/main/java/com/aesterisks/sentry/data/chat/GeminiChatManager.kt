@@ -171,8 +171,8 @@ object GeminiChatManager {
         result.text != null -> "The connection dropped before the answer was complete."
         result.error == "no internet" -> "No internet connection."
         result.error == "daily limit reached" -> "Today's Gemini quota is used up."
-        result.error == "Gemini rejected the API key" -> "Google rejected your API key. Check it in Settings, AI and personality."
-        result.error.endsWith("is not available") -> "This Gemini model is not available. Choose another in Settings, AI and personality."
+        result.error == "Gemini rejected the API key" -> "Google rejected your API key. Check it in Settings, System."
+        result.error.endsWith("is not available") -> "This Gemini model is not available. Choose another in Settings, System, Models."
         else -> "Gemini didn't answer (${result.error})."
     }
 

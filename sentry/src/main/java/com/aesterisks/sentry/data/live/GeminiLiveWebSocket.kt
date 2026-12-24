@@ -171,7 +171,7 @@ class GeminiLiveWebSocket(
                         if (reason.contains("not found", ignoreCase = true)) {
                             // Retrying can't help, so say it instead of reconnecting forever.
                             listener.onError(
-                                "Google no longer offers this voice model. Choose another one in Settings, AI and personality.",
+                                "Google no longer offers this voice model. Choose another one in Settings, System, Models.",
                                 isFatal = true, errorCode = "MODEL_NOT_FOUND",
                             )
                             return

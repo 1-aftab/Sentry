@@ -54,7 +54,7 @@ Sentry is not on the Play Store, so Play Protect may show a warning. Only instal
 
 ## Setup
 
-1. **Add your key.** Open **Settings → AI & Personality**, paste it and tap **Test models**. Without a key, only the fallback replies work.
+1. **Add your key.** Open **Settings → System** and paste it. **Models → Test models** shows whether it works. Without a key, only the fallback replies work.
 2. **Allow notification access.** Open **Replies → Open permissions** and grant it. This is what lets Sentry see and answer messages.
 3. **Allow unrestricted battery** on the same screen, so Android doesn't stop Sentry in the background. Some brands also need auto-start.
 4. **Choose who gets replies.** Sentry replies to everyone, so first add anyone it should never answer under **Replies → Who gets replies**. Use the full name shown in the chat.
@@ -66,11 +66,11 @@ Sentry is not on the Play Store, so Play Protect may show a warning. Only instal
 
 Download the newer APK and open it. Android installs it **over the old version** and keeps your settings, chats and key. **Don't uninstall first**, because uninstalling deletes your data.
 
-Sentry does not update itself. To check for a new version, use **Settings → About → Releases on GitHub**, or watch this repository's releases. Older versions stay available on the [Releases page](https://github.com/1-aftab/Sentry/releases), but Android won't install an older version over a newer one.
+Sentry does not update itself. To check for a new version, use **Settings → System → About → Releases on GitHub**, or watch this repository's releases. Older versions stay available on the [Releases page](https://github.com/1-aftab/Sentry/releases), but Android won't install an older version over a newer one.
 
 ## If Google retires a Gemini model
 
-Sentry tells you when its models stop working. Open **Settings → AI & Personality → Models** and tap **Test models**. If a model is gone, Sentry lists the ones your key can use. Tap one to switch. You don't need a new version of Sentry for this.
+Sentry tells you when its models stop working. Open **Settings → System → Models** and tap **Test models**. If a model is gone, Sentry lists the ones your key can use. Tap one to switch. You don't need a new version of Sentry for this.
 
 ## Before you turn it on
 
@@ -107,7 +107,7 @@ Sentry tells you when its models stop working. Open **Settings → AI & Personal
 | No replies are sent | Check that Replies says **On**, notification access is granted, and WhatsApp notifications are enabled |
 | It stops after a while | Allow unrestricted battery and auto-start. If Replies says it is not connected, turn notification access off and on again |
 | One app gets no replies | Open **Replies → All recent messages**. If a new message doesn't change **Last message seen** for that app, the app didn't show a notification Sentry can read |
-| Only fallback replies are sent | Check your Gemini key and quota. **Settings → AI & Personality → Test models** shows what is wrong |
+| Only fallback replies are sent | Check your Gemini key and quota. **Settings → System → Models → Test models** shows what is wrong |
 | It replied once, then went quiet | Open **Stats → Today**. Every skipped message shows its reason, such as a cooldown or a group message without an @mention |
 | Some messages are never answered on Android 15 or newer | Android hides notifications that seem to contain a code, sometimes including ordinary messages with numbers or from unsaved numbers. Stats lists them as skipped. Turning off Android's **Enhanced notifications** stops this, but then every app with notification access can read your OTP codes, and you lose Android's suggested replies |
 | "App not installed" when updating | The installed copy came from a different source, or it is a newer version |

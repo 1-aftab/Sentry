@@ -19,11 +19,14 @@ object ReplyPrompt {
     /**
      * @param history earlier messages of this chat only, oldest first.
      * @param incoming the messages to answer, oldest first. Several quick texts get one reply.
+     * @param tone the style for this app. Empty = the general one.
      */
-    fun build(app: String, chatName: String, isGroup: Boolean, history: List<Line>, incoming: List<Line>): Prompt =
-        Prompt(system(app, chatName, isGroup), chat(chatName, isGroup, history, incoming))
+    fun build(
+        app: String, chatName: String, isGroup: Boolean, history: List<Line>, incoming: List<Line>, tone: String = "",
+    ): Prompt =
+        Prompt(system(app, chatName, isGroup, tone), chat(chatName, isGroup, history, incoming))
 
-    private fun system(app: String, chatName: String, isGroup: Boolean): String = buildString {
+    private fun system(app: String, chatName: String, isGroup: Boolean, tone: String): String = buildString {
         val name = OwnerProfile.name.ifEmpty { "the owner" }
         append("You look after ").append(app).append(" messages for ").append(name)
         append(", the owner of this phone, in ").append(if (isGroup) "a group chat. " else "a private chat. ")
@@ -52,7 +55,7 @@ object ReplyPrompt {
         append("Never mention being an AI, an assistant, a bot or an auto-reply. ")
         append("Only the reply text, without quotes, markdown or a name in front.\n")
         append(OwnerProfile.forPrompt())
-        appendStyle()
+        appendStyle(tone)
         val examples = OwnerProfile.examplesForPrompt()
         if (examples.isNotEmpty()) {
             append("EXAMPLES of how the owner texts. Imitate the style, not the facts in them:\n").append(examples)
@@ -84,17 +87,11 @@ object ReplyPrompt {
             .toString()
     }
 
-    private fun StringBuilder.appendStyle() {
+    private fun StringBuilder.appendStyle(tone: String) {
         val behaviour = SentryPreferences.personalityText.value.trim().take(400)
-        val style = SentryPreferences.commStyle.value
-        when (style) {
-            "auto" -> {}
-            "custom" -> if (behaviour.isNotBlank()) append("Behaviour: ").append(behaviour).append('\n')
-            else -> append("Communication style: ").append(style).append(".\n")
-        }
-        if (style != "custom" && behaviour.isNotBlank()) {
-            append("Also behave like: ").append(behaviour).append('\n')
-        }
+        val style = tone.ifEmpty { SentryPreferences.commStyle.value }
+        if (style != "auto") append("Communication style: ").append(style).append(".\n")
+        if (behaviour.isNotBlank()) append("Also behave like: ").append(behaviour).append('\n')
         when (SentryPreferences.humour.value) {
             "subtle" -> append("Use a light touch of humour when it fits naturally.\n")
             "frequent" -> append("Use humour often and keep it playful.\n")

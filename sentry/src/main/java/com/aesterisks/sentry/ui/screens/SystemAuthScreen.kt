@@ -106,7 +106,7 @@ fun SystemAuthScreen() {
     val recommended = items.filter { !it.required && it.id in setOf("battery", "autostart") }
     val optional = items.filter { !it.required && it.id !in setOf("battery", "autostart") }
 
-    SubScreenScaffold(title = "System Authorizations", onBack = { SentryNav.back() }) {
+    SubScreenScaffold(title = "Permissions", onBack = { SentryNav.back() }) {
         JCard {
             JHint("Live status — re-checked every time you return from Android settings.")
         }
