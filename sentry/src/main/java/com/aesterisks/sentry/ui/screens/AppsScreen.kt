@@ -2,9 +2,11 @@ package com.aesterisks.sentry.ui.screens
 
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.unit.sp
 import com.aesterisks.sentry.data.automation.ChatApps
 import com.aesterisks.sentry.data.prefs.AppRules
 import com.aesterisks.sentry.data.prefs.AppSettings
@@ -45,11 +47,14 @@ fun AppsScreen() {
 fun AppPageScreen(pkg: String) {
     val raw by SentryPreferences.appSettings.state.collectAsState()
     val s = AppRules.of(pkg, raw)
+    val app = ChatApps.find(pkg) ?: return
     fun save(new: AppSettings) = AppRules.set(pkg, new)
 
-    SubScreenScaffold(title = ChatApps.find(pkg)?.name ?: pkg, onBack = { SentryNav.back() }) {
+    SubScreenScaffold(title = app.name, onBack = { SentryNav.back() }) {
         JCard {
             JSwitch("Reply in this app", checked = s.on) { save(s.copy(on = it)) }
+            Text(app.risk, color = Ink.warning, fontSize = 12.5.sp, lineHeight = 17.sp)
+            if (!app.confirmed) JHint("New in Sentry. Watch the first replies here before you rely on it.")
         }
 
         SectionLabel("GROUPS")

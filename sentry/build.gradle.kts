@@ -53,6 +53,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Installs next to the released app and has the notification check. See src/debug.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             // Unminified, so no extra proguard rules are needed.
             isMinifyEnabled = false

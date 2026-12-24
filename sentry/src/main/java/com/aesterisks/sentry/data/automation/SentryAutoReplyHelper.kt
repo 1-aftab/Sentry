@@ -185,7 +185,7 @@ object SentryAutoReplyHelper {
             AGGREGATE_SUMMARY_REGEX.matches(cleanText) || SYSTEM_TEXT.matches(cleanText)
     }
 
-    private val SYSTEM_SENDERS = setOf("whatsapp", "whatsapp business", "telegram", "instagram", "you")
+    private val SYSTEM_SENDERS = setOf("whatsapp", "whatsapp business", "telegram", "instagram", "messenger", "snapchat", "team snapchat", "discord", "you")
 
     /** True inside the quiet window, which may run past midnight. */
     fun inQuietHours(hour: Int, start: Int, end: Int): Boolean =

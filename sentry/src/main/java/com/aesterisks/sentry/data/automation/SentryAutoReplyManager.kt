@@ -181,37 +181,33 @@ object SentryAutoReplyManager {
     // ---------------------------------------------------------------- incoming
 
     private suspend fun ingest(post: Post) {
+        val app = ChatApps.find(post.packageName) ?: return
         val settings = AppRules.of(post.packageName)
         if (!settings.on) return
 
         val now = System.currentTimeMillis()
         val isInstagram = SentryAutoReplyHelper.isInstagram(post.packageName)
         val posted = if (isInstagram) markOwnInstagramMessages(post, now) else post.messages
-        if (isInstagram && posted.all { it.fromMe }) {
-            // Nothing to answer. The title may show only the owner's username, so keep the known chat.
+        if (app.parser.chatIdFromNotification && posted.all { it.fromMe }) {
+            // Nothing to answer. The title may show only the owner's name, so keep the known chat.
             chatByNotification[post.notificationKey]?.let { chat -> posted.lastOrNull()?.let { rememberOwnMessage(chat, it) } }
             return
         }
-        val instagram = if (isInstagram) {
-            SentryAutoReplyHelper.readInstagramChat(
-                post.title, post.conversationTitle, post.isGroup, posted.filter { !it.fromMe }.map { it.sender },
-            )
-        } else {
-            null
-        }
-        val (isGroup, groupName, titleSender) = instagram?.let { Triple(it.isGroup, it.name, it.name) }
-            ?: SentryAutoReplyHelper.parseGroupMetadata(post.title, post.conversationTitle, post.isGroup)
-        val chatName = (if (isGroup) groupName else titleSender).orEmpty()
+        val info = app.parser.chat(
+            post.title, post.conversationTitle, post.isGroup, posted.filter { !it.fromMe }.map { it.sender },
+        )
+        val isGroup = info.isGroup
+        val chatName = info.name
         val nameKey = SentryAutoReplyHelper.normalizeSenderKey(chatName).ifBlank { chatName }
         if (nameKey.isBlank()) return
-        // Without a chat id, Instagram's notification key still tells apart two chats with the same name.
-        val chatId = post.shortcutId.ifEmpty { if (isInstagram) post.notificationKey else "" }
+        // Without a chat id, the notification key still tells apart two chats with the same name.
+        val chatId = post.shortcutId.ifEmpty { if (app.parser.chatIdFromNotification) post.notificationKey else "" }
         val chatKey = listOf(post.packageName, if (isGroup) "group" else "direct", nameKey, chatId).joinToString("|")
 
-        val (own, received) = posted.partition { it.fromMe || instagram?.isOwner(it.sender) == true }
+        val (own, received) = posted.partition { it.fromMe || info.isOwner(it.sender) }
         val incoming = received.mapNotNull { m ->
             val text = SentryAutoReplyHelper.sanitizeText(m.text)
-            val sender = if (isGroup) SentryAutoReplyHelper.cleanSenderDisplay(m.sender ?: titleSender) else chatName
+            val sender = if (isGroup) SentryAutoReplyHelper.cleanSenderDisplay(m.sender ?: info.sender) else chatName
             if (SentryAutoReplyHelper.isSystemNotice(sender, text)) return@mapNotNull null
             Incoming(ActivityLog.hash("$chatKey|$sender|${m.time}|$text"), sender, text, m.time, now)
         }.distinctBy { it.key }
