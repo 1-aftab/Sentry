@@ -126,3 +126,27 @@ jobs:
           } > notes.md
           gh release create "v$NAME" "Sentry-v$NAME.apk" "Sentry-v$NAME.apk.sha256" \
             --target "$GITHUB_SHA" --title "Sentry v$NAME" --notes-file notes.md --latest
+
+      # The debug build has the notification check. It goes in a separate pre-release, so that
+      # nobody installs it by mistake. A failure here does not affect the release above.
+      - name: Publish notification check
+        if: steps.version.outputs.publish == 'true'
+        continue-on-error: true
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+        run: |
+          ./gradlew :sentry:assembleDebug --no-daemon --no-configuration-cache --console=plain
+          cp sentry/build/outputs/apk/debug/sentry-debug.apk "Sentry-Debug-v$NAME.apk"
+          {
+            echo "For testing only. To use Sentry, install [v$NAME](https://github.com/$GITHUB_REPOSITORY/releases/tag/v$NAME) instead."
+            echo
+            echo "This installs next to Sentry as **Sentry Debug** and adds a **Notification check** icon. It shows what each messaging app puts in its notifications and whether they have a reply button."
+            echo
+            echo "1. Open **Notification check** and allow it to read notifications. Leave the debug app's own **Sentry Auto-Reply** access off."
+            echo "2. Ask someone to message you in each app, once privately and once in a group."
+            echo "3. **Share report** hides names, messages and numbers."
+            echo
+            echo "Uninstall an older Sentry Debug first. Each one is signed with a new test key."
+          } > debug-notes.md
+          gh release create "v$NAME-debug" "Sentry-Debug-v$NAME.apk" \
+            --target "$GITHUB_SHA" --title "Notification check v$NAME (testing only)" --notes-file debug-notes.md --prerelease --latest=false

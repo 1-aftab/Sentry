@@ -3,6 +3,7 @@ package com.aesterisks.sentry.data.chat
 import com.aesterisks.sentry.data.activity.ActivityLog
 import com.aesterisks.sentry.data.activity.EventType
 import com.aesterisks.sentry.data.gemini.GeminiApi
+import com.aesterisks.sentry.data.prefs.OwnerProfile
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -170,8 +171,8 @@ object GeminiChatManager {
         result.text != null -> "The connection dropped before the answer was complete."
         result.error == "no internet" -> "No internet connection."
         result.error == "daily limit reached" -> "Today's Gemini quota is used up."
-        result.error == "Gemini rejected the API key" -> "Google rejected your API key. Check it in Settings, AI and personality."
-        result.error.endsWith("is not available") -> "This Gemini model is not available. Choose another in Settings, AI and personality."
+        result.error == "Gemini rejected the API key" -> "Google rejected your API key. Check it in Settings, System."
+        result.error.endsWith("is not available") -> "This Gemini model is not available. Choose another in Settings, System, Models."
         else -> "Gemini didn't answer (${result.error})."
     }
 
@@ -184,7 +185,6 @@ object GeminiChatManager {
     }
 
     private suspend fun payload(messages: List<ChatMessage>): String {
-        val persona = SentryPreferences.aiPersona.value.trim().take(300)
         val behaviour = SentryPreferences.personalityText.value.trim().take(300)
         val recent = messages.takeLast(HISTORY_LIMIT)
         // Follow-up questions like "and yesterday?" still need the records.
@@ -198,9 +198,8 @@ object GeminiChatManager {
             append("Sentry also answers the owner's messages in other apps automatically. ")
             append("Answer naturally and helpfully, in the owner's language style (Hinglish or English). ")
             append("Keep replies concise unless asked for detail. Use plain text, with simple lists when they help.\n")
-            if (persona.isNotBlank()) append("About the owner: ").append(persona).append('\n')
+            append(OwnerProfile.forPrompt())
             if (behaviour.isNotBlank()) append("Behaviour: ").append(behaviour).append('\n')
-            append("Never invent facts about the owner.\n")
             append(records ?: "You have no records of the owner's messages in this chat, so never claim to know who wrote or what was replied.")
         }
         val contents = JSONArray()

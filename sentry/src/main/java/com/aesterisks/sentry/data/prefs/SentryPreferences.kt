@@ -3,6 +3,7 @@ package com.aesterisks.sentry.data.prefs
 import android.content.Context
 import android.content.SharedPreferences
 import com.aesterisks.sentry.data.activity.TotalName
+import com.aesterisks.sentry.data.automation.FlagRules
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -13,6 +14,8 @@ import org.json.JSONObject
  * Compose screens update instantly. Reads are safe from any thread.
  */
 object SentryPreferences {
+    private const val UNSET = "-"
+
     private var sp: SharedPreferences? = null
 
     /** The API key has its own file, which is left out of Android's cloud backup. */
@@ -73,6 +76,7 @@ object SentryPreferences {
     fun init(context: Context) {
         if (sp != null) return
         val p = context.getSharedPreferences("sentry_prefs", Context.MODE_PRIVATE)
+        val fromOlderVersion = p.all.isNotEmpty() && !p.contains("settings_version")
         val s = context.getSharedPreferences("sentry_secret", Context.MODE_PRIVATE)
         moveKey(from = p, to = s)
         sp = p
@@ -81,6 +85,13 @@ object SentryPreferences {
         // Settings from older versions. The old approval queue held message text in plain form.
         val stale = OLD_KEYS.filter(p::contains)
         if (stale.isNotEmpty()) p.edit().apply { stale.forEach(::remove) }.apply()
+        if (fromOlderVersion) {
+            // Until 1.7.0 this name and these lines were fixed in the app. They stay as they were.
+            ownerName.set("Aftab")
+            deflectLines.set(DEFLECT_LINES_1_7_0)
+        }
+        convertOldSettings()
+        settingsVersion.set(1)
         val now = System.currentTimeMillis()
         if (ignoreBefore.value == 0L) ignoreBefore.set(now)
         if (reportSince.value == 0L) reportSince.set(now)
@@ -94,26 +105,58 @@ object SentryPreferences {
         }
     }
 
+    /** Moves settings of older versions to where they are now. Also runs after restoring an old backup. */
+    private fun convertOldSettings() {
+        if (styleExamples.value.isNotBlank()) {
+            if (OwnerProfile.examples.isEmpty()) {
+                examplePairs.set(OwnerProfile.saveExamples(OwnerProfile.examplesFromText(styleExamples.value)))
+            }
+            styleExamples.set("")
+        }
+        val apps = oldApps.value.takeIf { it != UNSET }
+        val groups = oldGroupMode.value.takeIf { it != UNSET }
+        val cooldown = oldCooldown.value.takeIf { it >= 0 }
+        if (apps != null || groups != null || cooldown != null) {
+            appSettings.set(AppRules.fromOldSettings(appSettings.value, apps, groups, cooldown))
+            oldApps.set(UNSET)
+            oldGroupMode.set(UNSET)
+            oldCooldown.set(-1)
+        }
+        // This choice only said to use the behaviour text, which now always counts.
+        if (commStyle.value == "custom") commStyle.set("auto")
+    }
+
+    private val DEFLECT_LINES_1_7_0 = """
+        That's personal — {name} will answer you himself. I'm his ai agent.
+        Not something I can answer — that's for {name}. I'm his ai agent, I handle the rest.
+        {name} will take that one himself. I'm his ai agent, so ask me anything else!
+        That's between them and {name}. I'm his ai agent — I only handle the regular stuff.
+        Personal question — {name} answers that himself. I'm his ai agent by the way.
+    """.trimIndent()
+
     private val OLD_KEYS = listOf(
         "reply_mode", "direct_saved_contacts", "only_allowed_contacts", "allowed_contacts",
         "approval_scope", "otp_guard", "quota_date_key", "quota_ai_ok", "quota_ai_fail",
         "quota_fallback", "stat_approved", "stat_rejected", "pending_queue_json",
-        "acted_message_ids", "reject_fallback_idx", "pause_mins", "chat_system",
+        "acted_message_ids", "reject_fallback_idx", "pause_mins", "chat_system", "tone", "schema_version",
     )
+
+    /** Present since 1.7.1. Without it, the saved settings come from an older version. */
+    private val settingsVersion = pref("settings_version", 0)
 
     // ---- master
     val autoReplyEnabled = pref("auto_reply_enabled", false)
     /** When auto-reply was last switched on. Older messages are not answered on a catch-up. */
     val enabledAt = pref("enabled_at", 0L)
-    /** Gap between replies to one person. 0 = off. */
-    val cooldownSecs = pref("cooldown_secs", 0)
     val excludedContacts = pref("excluded_contacts", "")
-    /** Packages the engine listens to (WhatsApp on by default). */
-    val appsEnabled = pref("apps_enabled", "com.whatsapp,com.whatsapp.w4b")
+    /** Settings of each app as JSON. See AppRules. */
+    val appSettings = pref("app_settings", AppRules.DEFAULT)
+    /** One setting for all apps, before 1.7.1. Moved to [appSettings], then unset. */
+    private val oldApps = pref("apps_enabled", UNSET)
+    private val oldGroupMode = pref("group_reply_mode", UNSET)
+    private val oldCooldown = pref("cooldown_secs", -1)
     /** The owner's Instagram usernames, one per line, learned from Sentry's own replies. */
     val instagramUsernames = pref("instagram_usernames", "")
-    /** Reply in group chats only when the message is clearly directed at us. */
-    val groupReplyMode = pref("group_reply_mode", "directed")
 
     // ---- AI drafting
     val aiDraft = pref("ai_draft", true)
@@ -124,19 +167,26 @@ object SentryPreferences {
     val modelBackup = pref("model_backup", "")
     val modelVoice = pref("model_voice", "")
     val aiPersona = pref("ai_persona", "")
-    /** casual | balanced | formal — injected into the reply prompt. */
-    val tone = pref("tone", "casual")
     val autoReplyTemplate = pref("auto_reply_template", "Abhi busy hoon, thodi der mein baat karta hoon.")
     val fallback2 = pref("fallback_2", "")
     val fallback3 = pref("fallback_3", "")
     val fallback4 = pref("fallback_4", "")
-    /** Style examples: a few of the user's real replies, used as few-shot in the prompt. */
-    val styleExamples = pref("style_examples", "")
+    val ownerName = pref("owner_name", "")
+    /** One line per reply. See OwnerProfile. */
+    val deflectLines = pref("deflect_lines", OwnerProfile.DEFLECT_LINES)
+    /** The owner's example sentences as JSON. See FlagRules. */
+    val flagRules = pref("flag_rules", FlagRules.DEFAULT)
+    /** Example replies as JSON. See OwnerProfile. */
+    val examplePairs = pref("example_pairs", "[]")
+    /** The examples of versions before 1.7.1. Moved to [examplePairs], then emptied. */
+    private val styleExamples = pref("style_examples", "")
 
     // ---- schedule (quiet hours)
     val scheduleEnabled = pref("schedule_enabled", false)
     val scheduleStart = pref("schedule_start", 22)   // hour 0..23 (inclusive)
     val scheduleEnd = pref("schedule_end", 7)        // hour 0..23 (exclusive)
+    /** Most replies in one chat within an hour. 0 = no limit. */
+    val hourlyLimit = pref("hourly_limit", 0)
 
     // ---- VIP (bypass cooldown)
     val vipContacts = pref("vip_contacts", "")
@@ -168,16 +218,13 @@ object SentryPreferences {
     // ---- voice call
     val voiceVoiceName = pref("voice_voice", "Puck")
 
-    // ---- backup
-    val schemaVersion = pref("schema_version", 1)
-
     /** Per-contact private notes as JSON {senderKey: note} — injected into AI drafts. */
     val contactNotes = pref("contact_notes", "{}")
 
-    // ---- Part 4: personality & behaviour (no forced defaults) ----
+    // ---- writing style
     /** Custom behaviour description — the Personality field. */
     val personalityText = pref("personality_text", "")
-    /** auto | casual | formal | professional | friendly | reserved | custom */
+    /** auto | casual | formal | professional | friendly | reserved */
     val commStyle = pref("comm_style", "auto")
     /** off | subtle | frequent */
     val humour = pref("humour", "off")
@@ -214,15 +261,18 @@ object SentryPreferences {
     private val deviceOnly: Set<Pref<*>> by lazy {
         setOf(
             enabledAt, reportSince, ignoreBefore, statSent, statHeld, statIgnored, statBlocked,
-            chatHistory, openAlerts, lastSeen,
+            chatHistory, openAlerts, lastSeen, settingsVersion,
         )
     }
+
+    /** Read from old backups, never written to new ones. */
+    private val oldSettings: Set<Pref<*>> by lazy { setOf(styleExamples, oldApps, oldGroupMode, oldCooldown) }
 
     /** Every setting as a shareable JSON backup. The API key is only in it when asked for. */
     fun backupJson(includeKey: Boolean): String {
         val arr = JSONArray()
         all.forEach { p ->
-            if (p in deviceOnly || (p.secret && !includeKey)) return@forEach
+            if (p in deviceOnly || p in oldSettings || (p.secret && !includeKey)) return@forEach
             val o = JSONObject().put("k", p.key)
             when (val v = p.value) {
                 is Boolean -> o.put("t", "b").put("v", v)
@@ -258,6 +308,7 @@ object SentryPreferences {
             }
             if (target.restoreRaw(type, v)) n++
         }
+        convertOldSettings()
         return n
     }
 }

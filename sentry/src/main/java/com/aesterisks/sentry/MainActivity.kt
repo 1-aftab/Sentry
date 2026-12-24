@@ -46,30 +46,33 @@ import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.data.service.ProblemAlerts
 import com.aesterisks.sentry.theme.Ink
 import com.aesterisks.sentry.theme.SentryTheme
-import com.aesterisks.sentry.ui.components.JDivider
-import com.aesterisks.sentry.ui.nav.REPLY_SCREENS
 import com.aesterisks.sentry.ui.nav.SentryNav
 import com.aesterisks.sentry.ui.nav.SubScreen
+import com.aesterisks.sentry.ui.nav.besideReplies
 import com.aesterisks.sentry.ui.screens.AboutScreen
 import com.aesterisks.sentry.ui.screens.ActivityDayScreen
 import com.aesterisks.sentry.ui.screens.ActivityHistoryScreen
 import com.aesterisks.sentry.ui.screens.ActivitySettingsScreen
-import com.aesterisks.sentry.ui.screens.AiPersonalityScreen
-import com.aesterisks.sentry.ui.screens.AiReplyBehaviourScreen
-import com.aesterisks.sentry.ui.screens.AppsGroupsScreen
-import com.aesterisks.sentry.ui.screens.ApprovalSafetyScreen
+import com.aesterisks.sentry.ui.screens.AppPageScreen
+import com.aesterisks.sentry.ui.screens.AppsScreen
 import com.aesterisks.sentry.ui.screens.AutoReplyScreen
 import com.aesterisks.sentry.ui.screens.ChatHistoryScreen
 import com.aesterisks.sentry.ui.screens.ChatScreen
-import com.aesterisks.sentry.ui.screens.DataBackupScreen
 import com.aesterisks.sentry.ui.screens.DashboardScreen
-import com.aesterisks.sentry.ui.screens.GeneralScreen
+import com.aesterisks.sentry.ui.screens.DataBackupScreen
+import com.aesterisks.sentry.ui.screens.ExamplesScreen
+import com.aesterisks.sentry.ui.screens.FlaggedSentencesScreen
 import com.aesterisks.sentry.ui.screens.LiveFeedScreen
-import com.aesterisks.sentry.ui.screens.SchedulesCooldownScreen
+import com.aesterisks.sentry.ui.screens.MeScreen
+import com.aesterisks.sentry.ui.screens.ModelsScreen
+import com.aesterisks.sentry.ui.screens.PeopleScreen
+import com.aesterisks.sentry.ui.screens.ReplyModeScreen
+import com.aesterisks.sentry.ui.screens.RulesScreen
+import com.aesterisks.sentry.ui.screens.ScheduleScreen
 import com.aesterisks.sentry.ui.screens.SettingsHubScreen
 import com.aesterisks.sentry.ui.screens.SystemAuthScreen
+import com.aesterisks.sentry.ui.screens.SystemScreen
 import com.aesterisks.sentry.ui.screens.VoiceScreen
-import com.aesterisks.sentry.ui.screens.WhoGetsRepliesScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -97,7 +100,7 @@ class MainActivity : ComponentActivity() {
         }
         when (intent.getStringExtra(ProblemAlerts.EXTRA_SCREEN)) {
             ProblemAlerts.SCREEN_PERMISSIONS -> SentryNav.openFresh(SubScreen.SystemAuth)
-            ProblemAlerts.SCREEN_AI -> SentryNav.openFresh(SubScreen.AiPersonality)
+            ProblemAlerts.SCREEN_AI -> SentryNav.openFresh(SubScreen.System)
         }
     }
 }
@@ -115,7 +118,7 @@ private fun SentryRoot() {
     val current = Tab.valueOf(tab)
     val sub by SentryNav.current.collectAsState()
     val wide = LocalConfiguration.current.screenWidthDp >= 840
-    val twoPane = wide && sub in REPLY_SCREENS
+    val twoPane = wide && sub.besideReplies()
 
     fun select(t: Tab) {
         // A tab tap always returns to that tab — close any open sub-screen.
@@ -181,18 +184,22 @@ private fun SubScreenContent(sub: SubScreen) {
     when (sub) {
         SubScreen.None -> Unit
         SubScreen.SettingsHub -> SettingsHubScreen()
-        SubScreen.General -> GeneralScreen()
-        SubScreen.AiPersonality -> AiPersonalityScreen()
+        SubScreen.Me -> MeScreen()
+        SubScreen.Examples -> ExamplesScreen()
+        SubScreen.Rules -> RulesScreen()
+        SubScreen.System -> SystemScreen()
+        SubScreen.Models -> ModelsScreen()
         SubScreen.SystemAuth -> SystemAuthScreen()
         SubScreen.DataBackup -> DataBackupScreen()
         SubScreen.About -> AboutScreen()
         SubScreen.ChatHistory -> ChatHistoryScreen()
         SubScreen.LiveFeed -> LiveFeedScreen()
-        SubScreen.WhoGetsReplies -> WhoGetsRepliesScreen()
-        SubScreen.AppsGroups -> AppsGroupsScreen()
-        SubScreen.AiReplyBehaviour -> AiReplyBehaviourScreen()
-        SubScreen.SchedulesCooldown -> SchedulesCooldownScreen()
-        SubScreen.ApprovalSafety -> ApprovalSafetyScreen()
+        SubScreen.People -> PeopleScreen()
+        SubScreen.Apps -> AppsScreen()
+        is SubScreen.AppPage -> AppPageScreen(sub.pkg)
+        SubScreen.ReplyMode -> ReplyModeScreen()
+        SubScreen.Schedule -> ScheduleScreen()
+        SubScreen.FlaggedSentences -> FlaggedSentencesScreen()
         SubScreen.ActivityHistory -> ActivityHistoryScreen()
         SubScreen.ActivitySettings -> ActivitySettingsScreen()
         is SubScreen.ActivityDay -> ActivityDayScreen(sub)

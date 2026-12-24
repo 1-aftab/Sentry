@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,6 +26,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -220,7 +223,7 @@ fun JExpander(
     initiallyExpanded: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    var expanded = androidx.compose.runtime.remember {
+    val expanded = androidx.compose.runtime.remember {
         androidx.compose.runtime.mutableStateOf(initiallyExpanded)
     }
     Column(
@@ -232,15 +235,16 @@ fun JExpander(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { expanded.value = !expanded.value },
+                .clickable { expanded.value = !expanded.value }
+                .heightIn(min = 48.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(title, color = Ink.text, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
-            Text(
-                if (expanded.value) "▾" else "▸",
-                color = Ink.accent,
-                fontSize = 16.sp,
+            Icon(
+                if (expanded.value) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                contentDescription = if (expanded.value) "Hide" else "Show",
+                tint = Ink.text2,
             )
         }
         if (expanded.value) {

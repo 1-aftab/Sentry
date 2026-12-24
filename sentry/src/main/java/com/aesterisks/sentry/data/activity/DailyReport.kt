@@ -91,6 +91,8 @@ object DailyReport {
             n(s.failedAttempts, "failed attempt", "failed attempts").takeIf { s.failedAttempts > 0 },
             n(s.flagged, "flagged message", "flagged messages").takeIf { s.flagged > 0 },
             "${s.skipped} skipped".takeIf { s.skipped > 0 },
+            "${s.safetyBlocked} left for you".takeIf { s.safetyBlocked > 0 },
+            "${s.sendFailed} not answered".takeIf { s.sendFailed > 0 },
         ).joinToString(" · ")
     }
 

@@ -13,19 +13,25 @@ sealed interface SubScreen {
 
     // Settings
     data object SettingsHub : SubScreen
-    data object General : SubScreen
-    data object AiPersonality : SubScreen
+    data object Me : SubScreen
+    data object Examples : SubScreen
+    data object Rules : SubScreen
+    data object System : SubScreen
+    data object Models : SubScreen
     data object SystemAuth : SubScreen
     data object DataBackup : SubScreen
     data object About : SubScreen
 
     // Replies tab
     data object LiveFeed : SubScreen
-    data object WhoGetsReplies : SubScreen
-    data object AppsGroups : SubScreen
-    data object AiReplyBehaviour : SubScreen
-    data object SchedulesCooldown : SubScreen
-    data object ApprovalSafety : SubScreen
+    data object People : SubScreen
+    data object Apps : SubScreen
+
+    /** Settings of one app. */
+    data class AppPage(val pkg: String) : SubScreen
+    data object ReplyMode : SubScreen
+    data object Schedule : SubScreen
+    data object FlaggedSentences : SubScreen
 
     // Stats subpages
     data object ActivityHistory : SubScreen
@@ -35,15 +41,17 @@ sealed interface SubScreen {
     data class ActivityDay(val day: String, val report: Boolean) : SubScreen
 }
 
-/** Screens that open beside the Replies list on wide layouts. */
-val REPLY_SCREENS = setOf(
+private val REPLY_SCREENS = setOf(
     SubScreen.LiveFeed,
-    SubScreen.WhoGetsReplies,
-    SubScreen.AppsGroups,
-    SubScreen.AiReplyBehaviour,
-    SubScreen.SchedulesCooldown,
-    SubScreen.ApprovalSafety,
+    SubScreen.People,
+    SubScreen.Apps,
+    SubScreen.ReplyMode,
+    SubScreen.Schedule,
+    SubScreen.FlaggedSentences,
 )
+
+/** Screens that open beside the Replies list on wide layouts. */
+fun SubScreen.besideReplies(): Boolean = this in REPLY_SCREENS || this is SubScreen.AppPage
 
 /** The open sub-screens. Back returns to the one before, or to the tab. */
 object SentryNav {
@@ -59,7 +67,7 @@ object SentryNav {
             screen in stack -> while (stack.last() != screen) stack.removeAt(stack.lastIndex)
             else -> {
                 // On a wide layout these sit side by side with their list, so they replace each other.
-                if (screen in REPLY_SCREENS && stack.lastOrNull() in REPLY_SCREENS) stack.removeAt(stack.lastIndex)
+                if (screen in REPLY_SCREENS) while (stack.lastOrNull()?.besideReplies() == true) stack.removeAt(stack.lastIndex)
                 stack.add(screen)
             }
         }

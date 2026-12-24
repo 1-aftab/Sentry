@@ -74,8 +74,11 @@ class StableReleaseTest {
         SentryNav.back()
         assertEquals(SubScreen.None, SentryNav.current.value)
         // Screens beside the Replies list replace each other.
-        SentryNav.open(SubScreen.WhoGetsReplies)
-        SentryNav.open(SubScreen.AppsGroups)
+        SentryNav.open(SubScreen.People)
+        SentryNav.open(SubScreen.Apps)
+        SentryNav.open(SubScreen.AppPage("com.whatsapp"))
+        SentryNav.back()
+        assertEquals(SubScreen.Apps, SentryNav.current.value)
         SentryNav.back()
         assertEquals(SubScreen.None, SentryNav.current.value)
         SentryNav.back()

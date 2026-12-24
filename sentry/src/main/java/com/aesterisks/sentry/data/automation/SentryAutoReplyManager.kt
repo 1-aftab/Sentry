@@ -14,10 +14,15 @@ import com.aesterisks.sentry.SentryApp
 import com.aesterisks.sentry.data.activity.ActivityLog
 import com.aesterisks.sentry.data.activity.ChatMessageRow
 import com.aesterisks.sentry.data.activity.EventType
+import com.aesterisks.sentry.data.activity.PendingMessage
 import com.aesterisks.sentry.data.activity.SecretBox
 import com.aesterisks.sentry.data.activity.TotalName
 import com.aesterisks.sentry.data.gemini.GeminiApi
+import com.aesterisks.sentry.data.prefs.AppRules
+import com.aesterisks.sentry.data.prefs.AppSettings
+import com.aesterisks.sentry.data.prefs.OwnerProfile
 import com.aesterisks.sentry.data.prefs.SentryPreferences
+import com.aesterisks.sentry.data.service.AttentionAlerts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +94,10 @@ object SentryAutoReplyManager {
         val text: String,
         val time: Long,
         val arrivedAt: Long,
+        /** Accepted before Sentry was last stopped. */
+        val restored: Boolean = false,
+        /** Holds a code, password or bank detail. [text] can then be empty. */
+        val secret: Boolean = PrivateContent.isSecret(text),
     )
 
     /** Live state of one conversation. Only touched while holding [lock]. */
@@ -102,12 +111,20 @@ object SentryAutoReplyManager {
         val repliedTo = HashMap<String, Long>()
         val seenTexts = HashMap<String, Long>()
         var fallbackTurn = 0
+        var deflectTurn = 0
 
         val app get() = SentryAutoReplyHelper.appName(packageName)
         val isWhatsApp get() = SentryAutoReplyHelper.isWhatsApp(packageName)
     }
 
-    private class Draft(val text: String, val type: String, val model: String = "", val reason: String = "")
+    /** What to do with a batch of messages. */
+    private sealed interface Plan
+    private class Draft(val text: String, val type: String, val model: String = "", val reason: String = "") : Plan
+    /** Gemini or the owner's rules leave it to the owner. */
+    private class Alert(val reason: String) : Plan
+    private class Skip(val reason: String) : Plan
+    /** Nobody could decide, so nothing is sent. */
+    private class Unsure(val reason: String) : Plan
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val inbox = Channel<suspend () -> Unit>(Channel.UNLIMITED)
@@ -116,6 +133,7 @@ object SentryAutoReplyManager {
     private val chatByNotification = HashMap<String, Chat>()
     /** Messages that arrived while auto-reply was off, so switching it on doesn't answer them. */
     private val seenWhileOff = LinkedHashSet<String>()
+    private var restored = false
 
     private val _listenerConnected = MutableStateFlow(false)
     val listenerConnected: StateFlow<Boolean> = _listenerConnected.asStateFlow()
@@ -140,6 +158,16 @@ object SentryAutoReplyManager {
         Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
     }.getOrNull().orEmpty().contains(context.packageName)
 
+    /** Picks up messages that were waiting when Android stopped Sentry. Call before the current notifications. */
+    fun onConnected() {
+        inbox.trySend {
+            if (!restored) {
+                restored = true
+                restore()
+            }
+        }
+    }
+
     fun onPosted(post: Post) {
         inbox.trySend { ingest(post) }
     }
@@ -147,11 +175,10 @@ object SentryAutoReplyManager {
     /** Android hid the text, so Sentry can't answer. It is recorded, or the message would seem lost. */
     fun onHidden(notificationKey: String, packageName: String, time: Long) {
         inbox.trySend {
-            val apps = SentryPreferences.appsEnabled.value.split(',').map { it.trim() }
             val chat = chatByNotification[notificationKey]
             // The app also posts the notification again to show Sentry's own reply.
             val ownReply = chat != null && System.currentTimeMillis() - chat.repliedAt < 5_000L
-            if (SentryPreferences.autoReplyEnabled.value && packageName in apps && !ownReply &&
+            if (SentryPreferences.autoReplyEnabled.value && AppRules.of(packageName).on && !ownReply &&
                 time >= maxOf(SentryPreferences.enabledAt.value, SentryPreferences.ignoreBefore.value)
             ) {
                 val app = SentryAutoReplyHelper.appName(packageName)
@@ -172,37 +199,33 @@ object SentryAutoReplyManager {
     // ---------------------------------------------------------------- incoming
 
     private suspend fun ingest(post: Post) {
-        val apps = SentryPreferences.appsEnabled.value.split(',').map { it.trim() }
-        if (post.packageName !in apps) return
+        val app = ChatApps.find(post.packageName) ?: return
+        val settings = AppRules.of(post.packageName)
+        if (!settings.on) return
 
         val now = System.currentTimeMillis()
         val isInstagram = SentryAutoReplyHelper.isInstagram(post.packageName)
         val posted = if (isInstagram) markOwnInstagramMessages(post, now) else post.messages
-        if (isInstagram && posted.all { it.fromMe }) {
-            // Nothing to answer. The title may show only the owner's username, so keep the known chat.
+        if (app.parser.chatIdFromNotification && posted.all { it.fromMe }) {
+            // Nothing to answer. The title may show only the owner's name, so keep the known chat.
             chatByNotification[post.notificationKey]?.let { chat -> posted.lastOrNull()?.let { rememberOwnMessage(chat, it) } }
             return
         }
-        val instagram = if (isInstagram) {
-            SentryAutoReplyHelper.readInstagramChat(
-                post.title, post.conversationTitle, post.isGroup, posted.filter { !it.fromMe }.map { it.sender },
-            )
-        } else {
-            null
-        }
-        val (isGroup, groupName, titleSender) = instagram?.let { Triple(it.isGroup, it.name, it.name) }
-            ?: SentryAutoReplyHelper.parseGroupMetadata(post.title, post.conversationTitle, post.isGroup)
-        val chatName = (if (isGroup) groupName else titleSender).orEmpty()
+        val info = app.parser.chat(
+            post.title, post.conversationTitle, post.isGroup, posted.filter { !it.fromMe }.map { it.sender },
+        )
+        val isGroup = info.isGroup
+        val chatName = info.name
         val nameKey = SentryAutoReplyHelper.normalizeSenderKey(chatName).ifBlank { chatName }
         if (nameKey.isBlank()) return
-        // Without a chat id, Instagram's notification key still tells apart two chats with the same name.
-        val chatId = post.shortcutId.ifEmpty { if (isInstagram) post.notificationKey else "" }
+        // Without a chat id, the notification key still tells apart two chats with the same name.
+        val chatId = post.shortcutId.ifEmpty { if (app.parser.chatIdFromNotification) post.notificationKey else "" }
         val chatKey = listOf(post.packageName, if (isGroup) "group" else "direct", nameKey, chatId).joinToString("|")
 
-        val (own, received) = posted.partition { it.fromMe || instagram?.isOwner(it.sender) == true }
+        val (own, received) = posted.partition { it.fromMe || info.isOwner(it.sender) }
         val incoming = received.mapNotNull { m ->
             val text = SentryAutoReplyHelper.sanitizeText(m.text)
-            val sender = if (isGroup) SentryAutoReplyHelper.cleanSenderDisplay(m.sender ?: titleSender) else chatName
+            val sender = if (isGroup) SentryAutoReplyHelper.cleanSenderDisplay(m.sender ?: info.sender) else chatName
             if (SentryAutoReplyHelper.isSystemNotice(sender, text)) return@mapNotNull null
             Incoming(ActivityLog.hash("$chatKey|$sender|${m.time}|$text"), sender, text, m.time, now)
         }.distinctBy { it.key }
@@ -222,6 +245,7 @@ object SentryAutoReplyManager {
 
         val lastOwn = own.maxByOrNull { it.time }
         lastOwn?.let { rememberOwnMessage(chat, it) }
+        if (post.catchUp && lastOwn != null) dropAnswered(chat, lastOwn.time)
 
         // Excluded people first: their messages are never stored, queued or used as context.
         val excludedList = SentryAutoReplyHelper.parseContacts(SentryPreferences.excludedContacts.value)
@@ -245,8 +269,8 @@ object SentryAutoReplyManager {
         val unseen = allowed.filter(::isNew)
         if (unseen.isEmpty()) return
 
-        if (isGroup && !groupMessageIsForUs(chat, unseen, now)) {
-            val reason = if (SentryPreferences.groupReplyMode.value == "off") "Group replies are off" else "Group message without an @mention"
+        if (isGroup && !groupMessageIsForUs(settings, chat, unseen, now)) {
+            val reason = if (settings.groups == "off") "Group replies are off" else "Group message that doesn't mention you"
             unseen.filter { it.time >= oldest }.forEach { skip(chat, it, reason, keepText = false) }
             return
         }
@@ -274,7 +298,7 @@ object SentryAutoReplyManager {
             SentryPreferences.scheduleEnd.value,
         )
         val vips = SentryAutoReplyHelper.parseContacts(SentryPreferences.vipContacts.value)
-        val cooldownMs = SentryPreferences.cooldownSecs.value * 1000L
+        val cooldownMs = settings.cooldownSecs * 1000L
         val (skipped, accepted) = messages.partition { m ->
             val coolingDown = now - (chat.repliedTo[m.sender] ?: 0L) < cooldownMs &&
                 (isGroup || !SentryAutoReplyHelper.isListed(vips, m.sender))
@@ -289,6 +313,7 @@ object SentryAutoReplyManager {
         if (skipped.size == messages.size) return
 
         chat.pending += accepted
+        save(chat, accepted)
         startReply(chat)
     }
 
@@ -317,17 +342,20 @@ object SentryAutoReplyManager {
         }
     }
 
-    /** "directed" answers a group only on an @mention or while a recent thread continues. */
-    private fun groupMessageIsForUs(chat: Chat, messages: List<Incoming>, now: Long): Boolean =
-        when (SentryPreferences.groupReplyMode.value) {
+    /** "directed" answers a group only when a message names the owner, or while a recent thread continues. */
+    private fun groupMessageIsForUs(settings: AppSettings, chat: Chat, messages: List<Incoming>, now: Long): Boolean =
+        when (settings.groups) {
             "off" -> false
-            "directed" -> messages.any { '@' in it.text } || now - chat.repliedAt < GROUP_THREAD_MS
+            "directed" -> OwnerProfile.mentionNames(settings.handle).let { names ->
+                messages.any { SentryAutoReplyHelper.mentions(it.text, names) }
+            } || now - chat.repliedAt < GROUP_THREAD_MS
             else -> true
         }
 
     /** Keeps what the owner wrote as context. It never stops Sentry: only the on/off switch does. */
     private suspend fun rememberOwnMessage(chat: Chat, own: RawMessage) {
         val text = SentryAutoReplyHelper.sanitizeText(own.text)
+        if (PrivateContent.isSecret(text)) return
         val already = ActivityLog.dao.recentMessages(chat.key, 0, 20).any { it.fromMe && SecretBox.decrypt(it.text) == text }
         if (already || text.isEmpty()) return
         ActivityLog.dao.insert(
@@ -336,6 +364,94 @@ object SentryAutoReplyManager {
                 chatKey = chat.key, ts = own.time, fromMe = true, sender = "", text = SecretBox.encrypt(text),
             ),
         )
+    }
+
+    // ---------------------------------------------------------------- waiting messages
+
+    private suspend fun save(chat: Chat, messages: List<Incoming>) {
+        runCatching {
+            ActivityLog.dao.insertPending(
+                messages.map { m ->
+                    PendingMessage(
+                        messageKey = m.key, chatKey = chat.key, packageName = chat.packageName, chatName = chat.name,
+                        isGroup = chat.isGroup, notificationKey = chat.notificationKey, sender = m.sender, ts = m.time,
+                        text = if (m.secret) null else SecretBox.encrypt(m.text),
+                    )
+                },
+            )
+        }.onFailure { Log.e(TAG, "could not save waiting messages", it) }
+    }
+
+    /** These messages are handled. Call after they were remembered, or a restart could answer them again. */
+    private suspend fun settle(messages: List<Incoming>) {
+        runCatching { ActivityLog.dao.deletePending(messages.map { it.key }) }
+            .onFailure { Log.e(TAG, "could not clear waiting messages", it) }
+    }
+
+    /** Continues where Sentry was stopped. A message whose reply may already be out is never answered again. */
+    private suspend fun restore() {
+        ActivityLog.awaitReady()
+        val rows = ActivityLog.dao.pendingMessages()
+        if (rows.isEmpty()) return
+        val known = ActivityLog.dao.knownMessages(rows.map { it.messageKey }).toSet()
+        ActivityLog.dao.deletePending(known.toList())
+        val now = System.currentTimeMillis()
+        rows.filter { it.messageKey !in known }.groupBy { it.chatKey }.forEach { (key, waiting) ->
+            val latest = waiting.last()
+            val chat = chats.getOrPut(key) { Chat(key, latest.packageName, latest.chatName, latest.isGroup) }
+            chat.notificationKey = latest.notificationKey
+            chatByNotification[latest.notificationKey] = chat
+            val handle = SentryNotificationListener.currentReplyHandle(latest.notificationKey)
+            val on = SentryPreferences.autoReplyEnabled.value && AppRules.of(chat.packageName).on
+
+            val messages = waiting.map { row ->
+                val text = row.text?.let(SecretBox::decrypt)
+                row.sending to Incoming(
+                    row.messageKey, row.sender, text.orEmpty(), row.ts, now, restored = true,
+                    secret = text == null || PrivateContent.isSecret(text),
+                )
+            }
+            val sending = messages.filter { it.first }.map { it.second }
+            val open = messages.filterNot { it.first }.map { it.second }
+            val late = open.filter { it.time < now - CATCH_UP_MS }
+            val fresh = open - late.toSet()
+            if (sending.isNotEmpty()) {
+                giveUp(chat, sending, "Sentry was stopped while sending, so check whether your reply is there", maybeSent = true)
+            }
+            if (!on) {
+                open.forEach { skip(chat, it, "Auto-reply was paused") }
+                settle(open)
+            } else {
+                if (late.isNotEmpty()) giveUp(chat, late, "Sentry was stopped before it could answer")
+                if (fresh.isNotEmpty() && handle == null) {
+                    giveUp(chat, fresh, "The notification was gone after Sentry was stopped")
+                    settle(fresh)
+                } else if (fresh.isNotEmpty()) {
+                    chat.handle = handle
+                    chat.pending += fresh
+                    startReply(chat)
+                }
+            }
+            settle(sending + late)
+        }
+    }
+
+    /** While Sentry was stopped, the owner may have answered. */
+    private suspend fun dropAnswered(chat: Chat, answeredAt: Long) {
+        val answered = chat.pending.filter { it.restored && it.time < answeredAt }
+        if (answered.isEmpty()) return
+        chat.job?.cancel()
+        chat.job = null
+        chat.pending.removeAll(answered.toSet())
+        answered.forEach { skip(chat, it, "You had already answered") }
+        settle(answered)
+        if (chat.pending.isNotEmpty()) startReply(chat)
+    }
+
+    /** Stops two bots from answering each other for ever. */
+    private suspend fun overHourlyLimit(chat: Chat): Boolean {
+        val limit = SentryPreferences.hourlyLimit.value
+        return limit > 0 && ActivityLog.dao.repliesSince(chat.key, System.currentTimeMillis() - 3_600_000L) >= limit
     }
 
     // ---------------------------------------------------------------- replying
@@ -372,48 +488,49 @@ object SentryAutoReplyManager {
 
     private suspend fun reply(chat: Chat, batch: List<Incoming>, draftAt: Long, sendAt: Long) {
         try {
-            val sensitive = batch.filter { SentryAutoReplyHelper.isSensitiveOrRiskyMessage(it.text) }
-            val flags = batch.mapNotNull { m -> MessageSafety.flagReason(m.text)?.let { m to it } }
-            val draft = when {
-                sensitive.isNotEmpty() -> null
-                flags.isNotEmpty() -> Draft(nextShieldReply(), EventType.SAFETY_REPLY, reason = flags.first().second)
-                chat.handle == null -> null
+            // Also catches a code that was split over two texts.
+            val secret = batch.any { it.secret } ||
+                PrivateContent.isSecret(batch.joinToString(" ") { it.text })
+            val plan = when {
+                secret || chat.handle == null -> null
+                overHourlyLimit(chat) -> Skip("Hourly reply limit for this chat")
                 else -> {
                     delay(draftAt - System.currentTimeMillis())
                     show(chat, batch, LiveFeed.Stage.WRITING)
-                    writeDraft(chat, batch)
+                    decide(chat, batch)
                 }
             }
             delay(sendAt - System.currentTimeMillis())
             lock.withLock {
                 currentCoroutineContext().ensureActive()
                 // From here the reply is final. A text that arrives now goes into the next one.
-                withContext(NonCancellable) { finish(chat, batch, draft, sensitive, flags) }
+                withContext(NonCancellable) { finish(chat, batch, plan, secret) }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "reply failed", e)
-            show(chat, batch, LiveFeed.Stage.FAILED, "Something went wrong")
-            lock.withLock { chat.pending.removeAll(batch.toSet()) }
+            lock.withLock {
+                chat.pending.removeAll(batch.toSet())
+                runCatching {
+                    giveUp(chat, batch, "Something went wrong")
+                    settle(batch)
+                }
+            }
         }
     }
 
-    private suspend fun finish(
-        chat: Chat,
-        batch: List<Incoming>,
-        draft: Draft?,
-        sensitive: List<Incoming>,
-        flags: List<Pair<Incoming, String>>,
-    ) {
+    private suspend fun finish(chat: Chat, batch: List<Incoming>, plan: Plan?, secret: Boolean) {
         chat.pending.removeAll(batch.toSet())
         when {
             !SentryPreferences.autoReplyEnabled.value -> batch.forEach { skip(chat, it, "Auto-reply was paused") }
-            sensitive.isNotEmpty() -> batch.forEach { m ->
-                if (m in sensitive) block(chat, m) else skip(chat, m, "Sent together with a sensitive message")
-            }
-            else -> deliver(chat, batch, draft, flags)
+            secret -> block(chat, batch)
+            plan is Skip -> batch.forEach { skip(chat, it, plan.reason) }
+            plan is Alert -> alert(chat, batch, plan.reason)
+            plan is Unsure -> giveUp(chat, batch, plan.reason)
+            else -> deliver(chat, batch, plan as? Draft)
         }
+        settle(batch)
         if (chat.pending.isNotEmpty()) {
             chat.job = null
             startReply(chat)
@@ -422,11 +539,22 @@ object SentryAutoReplyManager {
         }
     }
 
-    private suspend fun deliver(chat: Chat, batch: List<Incoming>, draft: Draft?, flags: List<Pair<Incoming, String>>) {
+    /** "Rahul", "Rahul, Neha" or "Rahul in Class 12". */
+    private fun senders(chat: Chat, batch: List<Incoming>): String =
+        batch.map { it.sender }.distinct().joinToString(", ").let { if (chat.isGroup) "$it in ${chat.name}" else it }
+
+    private fun contentOf(batch: List<Incoming>): String {
+        val several = batch.distinctBy { it.sender }.size > 1
+        return batch.joinToString("\n") { if (several) "${it.sender}: ${it.text}" else it.text }
+    }
+
+    private suspend fun deliver(chat: Chat, batch: List<Incoming>, draft: Draft?) {
         val last = batch.last()
         val people = batch.map { it.sender }.distinct()
-        val sender = people.joinToString(", ").let { if (chat.isGroup) "$it in ${chat.name}" else it }
-        val content = batch.joinToString("\n") { if (people.size > 1) "${it.sender}: ${it.text}" else it.text }
+        val sender = senders(chat, batch)
+        val content = contentOf(batch)
+        // From here a restart must not answer again, because the reply may already be out.
+        if (draft != null) runCatching { ActivityLog.dao.markSending(batch.map { it.key }) }
         val sent = draft != null && (
             chat.handle?.let { send(it, draft.text) } == true ||
                 // The button may have been replaced since the message came in.
@@ -434,20 +562,16 @@ object SentryAutoReplyManager {
             )
 
         batch.forEach { remember(chat, it) }
-        flags.forEach { (m, reason) ->
+        if (draft?.type == EventType.SAFETY_REPLY) {
             ActivityLog.record(
-                EventType.FLAGGED, chat.app, m.key, m.sender, chat.key, reason,
-                content = m.text, reply = draft?.text.takeIf { sent },
+                EventType.FLAGGED, chat.app, last.key, sender, chat.key, draft.reason,
+                content = content, reply = draft.text.takeIf { sent },
             )
         }
 
         if (draft == null || !sent) {
             val failure = if (chat.handle == null) "The notification had no reply button" else "${chat.app} did not accept the reply"
-            ActivityLog.record(
-                EventType.SEND_FAILED, chat.app, last.key, sender, chat.key,
-                failure, content = content, reply = draft?.text,
-            )
-            show(chat, batch, LiveFeed.Stage.FAILED, failure)
+            giveUp(chat, batch, failure, draft?.text)
             return
         }
 
@@ -475,30 +599,63 @@ object SentryAutoReplyManager {
         }
     }
 
-    /** OTP, payment and emergency messages get no reply and are never used as AI context. */
-    private suspend fun block(chat: Chat, m: Incoming) {
-        remember(chat, m, keepText = false)
-        show(chat, listOf(m), LiveFeed.Stage.SKIPPED, SENSITIVE_REASON)
+    /** Codes, passwords and bank details get no reply. Their text is not saved or sent anywhere. */
+    private suspend fun block(chat: Chat, batch: List<Incoming>) {
+        batch.forEach { remember(chat, it, keepText = false) }
+        show(chat, batch, LiveFeed.Stage.SKIPPED, SECRET_REASON)
+        recordLeftForOwner(chat, batch, SECRET_REASON, content = null)
+        AttentionAlerts.unanswered(chat.key, chat.packageName, senders(chat, batch), chat.app, SECRET_REASON)
+    }
+
+    private const val SECRET_REASON = "Contains a code, password or bank detail"
+
+    /** An emergency, or a sentence the owner wants to handle personally. */
+    private suspend fun alert(chat: Chat, batch: List<Incoming>, reason: String) {
+        AttentionAlerts.urgent(chat.key, chat.packageName, senders(chat, batch), chat.app, reason)
+        batch.forEach { remember(chat, it) }
+        show(chat, batch, LiveFeed.Stage.SKIPPED, "Left for you: $reason")
+        recordLeftForOwner(chat, batch, reason, contentOf(batch))
+    }
+
+    private suspend fun recordLeftForOwner(chat: Chat, batch: List<Incoming>, reason: String, content: String?) {
+        val key = batch.last().key
+        val sender = senders(chat, batch)
+        ActivityLog.record(EventType.FLAGGED, chat.app, key, sender, chat.key, reason, content = content)
         ActivityLog.record(
-            EventType.FLAGGED, chat.app, m.key, m.sender, chat.key, SENSITIVE_REASON, content = m.text,
-        )
-        ActivityLog.record(
-            EventType.SAFETY_BLOCKED, chat.app, m.key, m.sender, chat.key, SENSITIVE_REASON,
+            EventType.SAFETY_BLOCKED, chat.app, key, sender, chat.key, reason,
             total = TotalName.WA_SAFETY.takeIf { chat.isWhatsApp },
         )
     }
 
-    private const val SENSITIVE_REASON = "OTP, payment or emergency"
+    /** Nothing could be decided or sent. A wrong reply is worse than none, so the owner is told instead. */
+    private suspend fun giveUp(chat: Chat, batch: List<Incoming>, reason: String, reply: String? = null, maybeSent: Boolean = false) {
+        val sender = senders(chat, batch)
+        val safe = batch.none { it.secret }
+        if (batch.any { PrivateContent.looksUrgent(it.text) }) {
+            AttentionAlerts.urgent(chat.key, chat.packageName, sender, chat.app, "This may be urgent. $reason", maybeSent)
+        } else {
+            AttentionAlerts.unanswered(chat.key, chat.packageName, sender, chat.app, reason, maybeSent)
+        }
+        batch.forEach { remember(chat, it, keepText = !it.secret) }
+        show(chat, batch, LiveFeed.Stage.FAILED, reason)
+        ActivityLog.record(
+            EventType.SEND_FAILED, chat.app, batch.last().key, sender, chat.key, reason,
+            content = contentOf(batch).takeIf { safe }, reply = reply,
+        )
+    }
 
     private suspend fun skip(chat: Chat, m: Incoming, reason: String, keepText: Boolean = true) {
+        val saveText = keepText && !m.secret
         if (keepText) {
-            val sensitive = SentryAutoReplyHelper.isSensitiveOrRiskyMessage(m.text)
-            remember(chat, m, keepText = !sensitive)
+            remember(chat, m, keepText = saveText)
+            if (PrivateContent.looksUrgent(m.text)) {
+                AttentionAlerts.urgent(chat.key, chat.packageName, senders(chat, listOf(m)), chat.app, "This may be urgent. $reason")
+            }
         }
         show(chat, listOf(m), LiveFeed.Stage.SKIPPED, reason)
         ActivityLog.record(
             EventType.SKIPPED, chat.app, m.key, m.sender, chat.key, reason,
-            content = m.text.takeIf { keepText },
+            content = m.text.takeIf { saveText },
             total = TotalName.WA_SKIPPED.takeIf { chat.isWhatsApp },
         )
     }
@@ -531,28 +688,50 @@ object SentryAutoReplyManager {
 
     // ---------------------------------------------------------------- writing
 
-    private suspend fun writeDraft(chat: Chat, batch: List<Incoming>): Draft {
-        if (!SentryPreferences.aiDraft.value) return fallback(chat, "AI replies are off")
-        if (SentryPreferences.liveApiKey.value.isBlank()) return fallback(chat, "No Gemini API key")
+    /** Asks Gemini once what to do and what to write. Without AI, the owner's fallback replies are used. */
+    private suspend fun decide(chat: Chat, batch: List<Incoming>): Plan {
+        val noAi = when {
+            !SentryPreferences.aiDraft.value -> "AI replies are off"
+            SentryPreferences.liveApiKey.value.isBlank() -> "No Gemini API key"
+            else -> null
+        }
+        if (noAi != null) {
+            // Nobody should hear "busy, talk later" in an emergency.
+            return if (batch.any { PrivateContent.looksUrgent(it.text) }) Alert("This may be urgent") else fallback(chat, noAi)
+        }
 
         val history = ActivityLog.dao
             .recentMessages(chat.key, System.currentTimeMillis() - HISTORY_MS, HISTORY_LINES)
             .reversed()
             .mapNotNull { row ->
                 val name = if (row.fromMe) "me" else if (chat.isGroup) row.sender else "them"
-                SecretBox.decrypt(row.text)?.let { ReplyPrompt.Line(name, it) }
+                // Older versions kept some messages that are no longer sent to Gemini.
+                SecretBox.decrypt(row.text)?.takeUnless(PrivateContent::isSecret)?.let { ReplyPrompt.Line(name, it) }
             }
         val incoming = batch.map { ReplyPrompt.Line(if (chat.isGroup) it.sender else "them", it.text) }
-        val prompt = ReplyPrompt.build(chat.app, chat.name, chat.isGroup, history, incoming)
+        val prompt = ReplyPrompt.build(chat.app, chat.name, chat.isGroup, history, incoming, AppRules.of(chat.packageName).tone)
         val result = GeminiApi.generate(
             platform = chat.app, sender = batch.last().sender,
             budgetMs = 15_000, attemptTimeoutMs = 10_000, switchAfterMs = SLOW_MODEL_MS, disableThinking = true,
         ) { ReplyPrompt.payload(prompt, it) }
 
-        val text = result.text?.removeSurrounding("\"")?.trim()?.take(600)
-        if (text.isNullOrEmpty()) return fallback(chat, "Gemini: ${result.error}")
+        val answer = result.text ?: return unsure(if (result.error == "daily limit reached") "Gemini's daily limit is used up" else "Gemini: ${result.error}")
+        val decision = Decision.parse(answer) ?: return unsure("Gemini's answer could not be read")
         setAiStatus("OK via ${result.model}")
-        return Draft(text, EventType.AI_REPLY, result.model)
+        return when (decision.action) {
+            FlagAction.ALERT -> Alert(decision.reason.ifEmpty { "Needs you" })
+            FlagAction.DEFLECT -> {
+                val lines = OwnerProfile.deflectLines()
+                Draft(lines[chat.deflectTurn++ % lines.size], EventType.SAFETY_REPLY, result.model, decision.reason)
+            }
+            FlagAction.REPLY -> PrivateContent.problemWithReply(decision.reply)?.let(::unsure)
+                ?: Draft(decision.reply, EventType.AI_REPLY, result.model)
+        }
+    }
+
+    private fun unsure(reason: String): Unsure {
+        setAiStatus("Not answered: $reason")
+        return Unsure(reason)
     }
 
     private fun setAiStatus(message: String) {
@@ -569,17 +748,6 @@ object SentryAutoReplyManager {
             .ifEmpty { listOf(SentryAutoReplyHelper.DEFAULT_FALLBACK_TEMPLATE) }
         return Draft(own[chat.fallbackTurn++ % own.size], EventType.FALLBACK_REPLY, reason = reason)
     }
-
-    private val SHIELD_REPLIES = listOf(
-        "That's personal — Aftab will answer you himself. I'm his ai agent.",
-        "Not something I can answer — that's for Aftab. I'm his ai agent, I handle the rest.",
-        "Aftab will take that one himself. I'm his ai agent, so ask me anything else!",
-        "That's between them and Aftab. I'm his ai agent — I only handle the regular stuff.",
-        "Personal question — Aftab answers that himself. I'm his ai agent by the way.",
-    )
-    private var shieldTurn = 0
-
-    private fun nextShieldReply(): String = SHIELD_REPLIES[Math.floorMod(shieldTurn++, SHIELD_REPLIES.size)]
 
     // ---------------------------------------------------------------- staying awake
 

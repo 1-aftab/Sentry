@@ -79,7 +79,7 @@ object LiveFeed {
 
     fun replyKind(type: String): String = when (type) {
         EventType.FALLBACK_REPLY -> "fallback reply"
-        EventType.SAFETY_REPLY -> "safety reply"
+        EventType.SAFETY_REPLY -> "deflected"
         else -> ""
     }
 

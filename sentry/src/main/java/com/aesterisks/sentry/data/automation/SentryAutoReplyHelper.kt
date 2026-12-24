@@ -3,14 +3,11 @@ package com.aesterisks.sentry.data.automation
 import java.util.Locale
 
 /**
- * Text rules for auto-reply: names, groups, exclusions, system notices and sensitive content.
+ * Text rules for auto-reply: names, groups, exclusions and system notices.
  * Free of Android imports so it can be unit tested.
  */
 object SentryAutoReplyHelper {
 
-    const val WHATSAPP_PACKAGE = "com.whatsapp"
-    const val WHATSAPP_BUSINESS_PACKAGE = "com.whatsapp.w4b"
-    const val INSTAGRAM_PACKAGE = "com.instagram.android"
     const val DEFAULT_FALLBACK_TEMPLATE = "Abhi busy hoon, thodi der mein baat karta hoon."
 
     private val BIDI_REGEX = Regex("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]")
@@ -36,33 +33,13 @@ object SentryAutoReplyHelper {
         RegexOption.IGNORE_CASE,
     )
 
-    private val SENSITIVE_KEYWORDS = listOf(
-        "otp", "one time password", "verification code", "verify code", "cvv",
-        "atm pin", "upi pin", "mpin", "password", "passcode",
-        "bank account", "netbanking", "aadhaar", "aadhar", "pan card",
-        "send money", "paise bhej", "paise transfer", "pay me", "upi id",
-        "gpay", "phonepe", "paytm", "neft", "imps", "ifsc",
-        "emergency", "hospital", "accident", "police", "urgent help", "bachao"
-    )
-
-    private val CURRENCY_ASK_REGEX = Regex(
-        "(?:₹|rs\\.?|inr|rupees?)\\s*\\d+|\\d+\\s*(?:rupees?|rs\\.?|inr)",
-        RegexOption.IGNORE_CASE
-    )
-
     fun isWhatsApp(packageName: String): Boolean =
-        packageName == WHATSAPP_PACKAGE || packageName == WHATSAPP_BUSINESS_PACKAGE
+        packageName == ChatApps.WHATSAPP || packageName == ChatApps.WHATSAPP_BUSINESS
 
-    fun isInstagram(packageName: String): Boolean = packageName == INSTAGRAM_PACKAGE
+    fun isInstagram(packageName: String): Boolean = packageName == ChatApps.INSTAGRAM
 
     /** Name shown in Stats and the daily report. */
-    fun appName(packageName: String): String = when (packageName) {
-        WHATSAPP_PACKAGE -> "WhatsApp"
-        WHATSAPP_BUSINESS_PACKAGE -> "WhatsApp Business"
-        "org.telegram.messenger" -> "Telegram"
-        INSTAGRAM_PACKAGE -> "Instagram"
-        else -> packageName.substringAfterLast('.')
-    }
+    fun appName(packageName: String): String = ChatApps.find(packageName)?.name ?: packageName.substringAfterLast('.')
 
     fun sanitizeText(raw: String?): String {
         if (raw.isNullOrBlank()) return ""
@@ -208,22 +185,28 @@ object SentryAutoReplyHelper {
             AGGREGATE_SUMMARY_REGEX.matches(cleanText) || SYSTEM_TEXT.matches(cleanText)
     }
 
-    private val SYSTEM_SENDERS = setOf("whatsapp", "whatsapp business", "telegram", "instagram", "you")
-
-    fun isSensitiveOrRiskyMessage(text: String?): Boolean {
+    /**
+     * True when a group message is addressed to one of [names], with or without "@". Whole words only, so "Aftab"
+     * is not found in "Aftabnagar". An @ for someone else does not count.
+     */
+    fun mentions(text: String, names: List<String>): Boolean {
         val clean = sanitizeText(text)
-        if (clean.isBlank()) return false
-        val lower = clean.lowercase(Locale.ROOT)
-        if (SENSITIVE_KEYWORDS.any { keyword ->
-                val escaped = Regex.escape(keyword)
-                Regex("(?<![\\p{L}\\p{N}])$escaped(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
-                    .containsMatchIn(lower)
+        return names.any { raw ->
+            val name = sanitizeText(raw).removePrefix("@")
+            val digits = name.filter(Char::isDigit)
+            when {
+                name.length < 2 -> false
+                // WhatsApp shows a mention of an unsaved number as "@91 98765 43210".
+                digits.length >= 10 && name.none(Char::isLetter) ->
+                    NUMBER_MENTION.findAll(clean).any { it.value.filter(Char::isDigit).takeLast(10) == digits.takeLast(10) }
+                else -> Regex("(?<![\\p{L}\\p{N}_])" + Regex.escape(name) + "(?![\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE).containsMatchIn(clean)
             }
-        ) {
-            return true
         }
-        return CURRENCY_ASK_REGEX.containsMatchIn(lower)
     }
+
+    private val NUMBER_MENTION = Regex("@\\+?\\d[\\d \\-]{8,}\\d")
+
+    private val SYSTEM_SENDERS = setOf("whatsapp", "whatsapp business", "telegram", "instagram", "messenger", "snapchat", "team snapchat", "discord", "you")
 
     /** True inside the quiet window, which may run past midnight. */
     fun inQuietHours(hour: Int, start: Int, end: Int): Boolean =

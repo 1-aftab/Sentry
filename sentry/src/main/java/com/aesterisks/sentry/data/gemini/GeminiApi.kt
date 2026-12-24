@@ -64,6 +64,7 @@ object GeminiApi {
      * @param switchAfterMs how long to wait for a model while there is another one to try.
      * @param disableThinking asks the model to skip reasoning, which can otherwise use up the
      *   whole answer; dropped again when a model refuses the option.
+     * @param payload builds the request, with the given "thinkingConfig" when there is one.
      * @param onText streams the answer: called with everything written so far.
      */
     suspend fun generate(
@@ -74,7 +75,7 @@ object GeminiApi {
         switchAfterMs: Long = attemptTimeoutMs,
         disableThinking: Boolean,
         onText: ((String) -> Unit)? = null,
-        payload: (disableThinking: Boolean) -> String,
+        payload: (thinking: JSONObject?) -> String,
     ): Result {
         val apiKey = SentryPreferences.liveApiKey.value.trim()
         val keyTag = ActivityLog.keyTag(apiKey)
@@ -96,7 +97,8 @@ object GeminiApi {
                 continue
             }
             val timeout = if (index < models.lastIndex) minOf(switchAfterMs, attemptTimeoutMs) else attemptTimeoutMs
-            var noThinking = disableThinking && model !in needsThinking
+            val skipThinking = GeminiModels.skipThinking(model)
+            var noThinking = disableThinking && skipThinking != null && model !in needsThinking
             var refusedNoThinking = false
             var retries = 0
             while (true) {
@@ -105,7 +107,7 @@ object GeminiApi {
                 attempt++
 
                 val reply = try {
-                    post(model, apiKey, payload(noThinking), minOf(left, timeout), onText)
+                    post(model, apiKey, payload(skipThinking.takeIf { noThinking }), minOf(left, timeout), onText)
                 } catch (e: CancellationException) {
                     withContext(NonCancellable) {
                         record(platform, sender, model, attempt, Outcome.CANCELLED, 0, "no longer needed")

@@ -47,12 +47,12 @@ internal fun daySpan(day: String): String {
 internal fun eventLabel(type: String): String = when (type) {
     EventType.AI_REPLY -> "AI reply"
     EventType.FALLBACK_REPLY -> "Fallback reply"
-    EventType.SAFETY_REPLY -> "Safety reply"
+    EventType.SAFETY_REPLY -> "Deflected"
     EventType.API_REQUEST -> "API request"
     EventType.FLAGGED -> "Flagged"
-    EventType.SAFETY_BLOCKED -> "No reply, sensitive"
+    EventType.SAFETY_BLOCKED -> "Left for you"
     EventType.SKIPPED -> "Skipped"
-    EventType.SEND_FAILED -> "Not sent"
+    EventType.SEND_FAILED -> "Not answered"
     EventType.VOICE_CALL -> "Voice call"
     else -> type
 }
