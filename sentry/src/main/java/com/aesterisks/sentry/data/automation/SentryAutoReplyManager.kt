@@ -638,10 +638,11 @@ object SentryAutoReplyManager {
     ) {
         val sender = senders(chat, batch)
         val safe = batch.none { it.secret }
+        val why = if (ai.isEmpty()) reason else "$reason ($ai)"
         if (batch.any { PrivateContent.looksUrgent(it.text) }) {
-            AttentionAlerts.urgent(chat.key, chat.packageName, sender, chat.app, "This may be urgent. $reason", maybeSent)
+            AttentionAlerts.urgent(chat.key, chat.packageName, sender, chat.app, "This may be urgent. $why", maybeSent)
         } else {
-            AttentionAlerts.unanswered(chat.key, chat.packageName, sender, chat.app, reason, maybeSent)
+            AttentionAlerts.unanswered(chat.key, chat.packageName, sender, chat.app, why, maybeSent)
         }
         batch.forEach { remember(chat, it, keepText = !it.secret) }
         show(chat, batch, LiveFeed.Stage.FAILED, reason, ai = ai)

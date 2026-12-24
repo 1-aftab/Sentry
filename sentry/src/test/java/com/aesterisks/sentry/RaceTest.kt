@@ -169,6 +169,5 @@ class RaceTest {
         gemini.end("again")
         trace.skipped("OpenRouter", "limit reached")
         assertEquals("Gemini 3.8 s, stopped → Groq 0.8 s → OpenRouter skipped, limit reached", trace.toString())
-        assertEquals("Gemini: stopped, OpenRouter: limit reached", trace.problems())
     }
 }

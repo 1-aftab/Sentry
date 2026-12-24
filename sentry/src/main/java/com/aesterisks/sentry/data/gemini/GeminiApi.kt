@@ -33,6 +33,7 @@ object GeminiApi {
     private const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
     /** Google lists these with the text models, but they can't write replies. */
     private val NOT_FOR_TEXT = listOf("image", "tts", "audio", "robotics", "computer-use", "embedding")
+    private const val KEY_REJECTED = "rejected the API key"
     private const val MISSING_FOR_MS = 6 * 3_600_000L
 
     /**
@@ -89,11 +90,13 @@ object GeminiApi {
         // An auto-reply is in a hurry, so it skips models that can't answer right now. Chat always tries.
         val quick = platform != ActivityLog.CHAT
         fun rest(model: String) = if (quick) Health.shared.rest(healthKey(model, keyTag)) else null
-        var asked = open.filter { rest(it) == null }
+        val ready = open.filter { rest(it) == null }
+        val failing = open.filter { rest(it)?.limit == false }
+        // Without a backup, models that kept failing are still worth a try, after the others.
+        val asked = if (hasBackup) ready else ready + failing
         if (asked.isEmpty() && open.isNotEmpty()) {
-            asked = open.filter { rest(it)?.limit == false }
+            if (failing.isNotEmpty()) return Result(null, error = "keeps failing", asked = false, resting = true)
             error = "limit reached"
-            if (asked.isNotEmpty() && hasBackup) return Result(null, error = "keeps failing", asked = false, resting = true)
         }
 
         for ((index, model) in asked.withIndex()) {
@@ -143,6 +146,8 @@ object GeminiApi {
                     if (refusedNoThinking) needsThinking += model
                     val cut = if (reply.cutOff) "the answer was cut off" else ""
                     record(if (reply.cutOff) Outcome.FAILED else Outcome.OK, reply.status, cut)
+                    // The key works, so it no longer keeps the other models from being asked.
+                    models.filter { rest(it)?.reason == KEY_REJECTED }.forEach { Health.shared.ok(healthKey(it, keyTag)) }
                     ProblemAlerts.clear(ProblemAlerts.Problem.GEMINI)
                     ProblemAlerts.clear(ProblemAlerts.Problem.QUOTA)
                     return Result(text, model, cut)
@@ -162,7 +167,7 @@ object GeminiApi {
                     isKeyError(reply) -> {
                         if (quick) {
                             ProblemAlerts.keyRejected(keyTag)
-                            models.forEach { Health.shared.broken(healthKey(it, keyTag), "rejected the API key") }
+                            models.forEach { Health.shared.broken(healthKey(it, keyTag), KEY_REJECTED) }
                         }
                         return Result(null, error = "Gemini rejected the API key")
                     }

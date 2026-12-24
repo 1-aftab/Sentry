@@ -72,7 +72,7 @@ object ReplyAi {
         val problem = when {
             found != null -> found.problem.orEmpty()
             System.currentTimeMillis() - started >= BUDGET_MS - 100 -> "No AI answered in time"
-            else -> trace.problems().ifEmpty { "No AI is available" }
+            else -> "No AI could answer"
         }
         return Result(found?.answer?.takeIf { found.problem == null }, problem, trace.toString())
     }
@@ -230,8 +230,6 @@ internal class Trace(private val now: () -> Long = System::currentTimeMillis) {
     }
 
     @Synchronized fun has(name: String): Boolean = steps.any { it.name == name }
-
-    @Synchronized fun problems(): String = steps.filter { it.problem.isNotEmpty() }.joinToString(", ") { "${it.name}: ${it.problem}" }
 
     /** "Gemini 3.8 s, stopped → Groq 0.8 s" */
     @Synchronized override fun toString(): String = steps.joinToString(" → ") { step ->
