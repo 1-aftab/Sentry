@@ -24,6 +24,7 @@ jobs:
           cd ../old
           sed -i 's#https://generativelanguage.googleapis.com#http://10.0.2.2:8080#' sentry/src/main/java/com/aesterisks/sentry/data/gemini/GeminiApi.kt
           sed -i 's#android:allowBackup="true"#android:allowBackup="true" android:usesCleartextTraffic="true"#' sentry/src/main/AndroidManifest.xml
+          sed -i '/applicationIdSuffix/d' sentry/build.gradle.kts
           ./gradlew :sentry:assembleDebug --no-daemon --no-configuration-cache --console=plain
           cp sentry/build/outputs/apk/debug/*.apk "$GITHUB_WORKSPACE/e2e/old.apk"
       - run: |

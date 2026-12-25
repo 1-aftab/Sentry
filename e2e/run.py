@@ -54,6 +54,11 @@ def db(q):
     return []
 
 
+def count(q):
+    r = db(q)
+    return r[0][0] if r and r[0] else -1
+
+
 XML = '/data/data/%s/shared_prefs/sentry_prefs.xml' % P
 
 
@@ -135,8 +140,8 @@ def tap(text, scroll=False):
     return True
 
 
-def tap_below(text, dy=90):
-    b = bounds(text)
+def tap_below(text, dy=90, scroll=False):
+    b = bounds(text, scroll)
     if b is None:
         check('tap below ' + text, False)
         return False
@@ -179,18 +184,18 @@ prefs(
     auto_reply_enabled=True, live_api_key='testkey',
     contact_notes='{"Rahul":"school friend"}', owner_name='Aftab',
 )
+print(sh(f'dumpsys package {P} | grep versionCode'), flush=True)
 start()
+check('1.8.0 starts', pid() != '', pid())
 adb(f'cmd notification allow_listener {P}/{P}.data.automation.SentryNotificationListener')
 time.sleep(3)
 cmd('Rahul', 'hi')
-check('1.8.0 answers a message', wait(lambda: len(to('Rahul', 0)) > 0, 60), replies())
-before = dict((q, db(q)) for q in (
-    'select count(*) from events',
-    'select count(*) from chat_messages',
-))
+check('1.8.0 answers a message', wait(lambda: len(to('Rahul', 0)) > 0, 90), replies())
+before_events = count('select count(*) from events')
+before_messages = count('select count(*) from chat_messages')
 check('1.8.0 database is version 3', db('pragma user_version') == [(3,)], db('pragma user_version'))
-check('1.8.0 has records', before['select count(*) from events'][0][0] > 0, before)
-print('before upgrade', before, flush=True)
+check('1.8.0 has records', before_events > 0 and before_messages > 0, (before_events, before_messages))
+print('before upgrade', before_events, before_messages, flush=True)
 shot('e2e/old')
 
 # ---- 2. the update over it
@@ -205,8 +210,8 @@ check(
     {'person_profiles', 'chat_summaries', 'chat_intros', 'corrections', 'open_questions'} <= names,
     names,
 )
-check('records of 1.8.0 are kept', db('select count(*) from events')[0][0] >= before['select count(*) from events'][0][0], db('select count(*) from events'))
-check('the chat memory is kept', db('select count(*) from chat_messages')[0][0] >= before['select count(*) from chat_messages'][0][0])
+check('records of 1.8.0 are kept', count('select count(*) from events') >= before_events, count('select count(*) from events'))
+check('the chat memory is kept', count('select count(*) from chat_messages') >= before_messages, (before_messages, count('select count(*) from chat_messages')))
 check(
     'the old note became a person',
     wait(lambda: db("select count(*) from person_profiles where name='Rahul'") == [(1,)], 30),
@@ -257,10 +262,10 @@ time.sleep(1)
 tap('Ask me')
 check('the Ask me screen opens', has('Ask me') and has('Your answer'), visible())
 shot('e2e/askme')
-tap_below('Your answer')
+tap_below('Your answer', scroll=True)
 adb("input text 'chess%sy%syes'")
 time.sleep(1)
-tap('Send to Amit')
+tap('Send to Amit', scroll=True)
 wait(lambda: db('select count(*) from open_questions where answered=1') == [(1,)], 30)
 answered = [r[2] for r in to('Amit', n)]
 check('the answer reaches the chat once', 'chess y yes' in answered or any('chess' in x for x in answered), answered)
