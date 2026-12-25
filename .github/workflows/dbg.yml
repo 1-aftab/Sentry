@@ -1,0 +1,37 @@
+name: Debug build
+
+# Temporary: writes the compiler errors of this branch back into the repository.
+on:
+  push:
+    paths: ["dbg/run"]
+
+permissions:
+  contents: write
+
+jobs:
+  dbg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/wrapper-validation@v6
+      - name: Build and collect errors
+        run: |
+          set +e
+          ./gradlew :sentry:compileDebugKotlin :sentry:compileDebugUnitTestKotlin --no-daemon --no-configuration-cache --console=plain > dbg/out.txt 2>&1
+          echo "exit code: $?" >> dbg/out.txt
+          { grep -E "^e: " dbg/out.txt | head -120; echo "----"; tail -25 dbg/out.txt; } > dbg/log.txt
+          true
+      - name: Report back
+        run: |
+          git config user.name "sentry-bot"
+          git config user.email "sentry-bot@users.noreply.github.com"
+          git add -A dbg
+          git commit -m "Debug build output" || true
+          git fetch origin arena/2051edd4-sentry
+          git rebase origin/arena/2051edd4-sentry || true
+          git push origin HEAD:arena/2051edd4-sentry
