@@ -29,11 +29,20 @@ PASS the owner is asked
 PASS the Ask me screen opens 
 PASS the answer reaches the chat once 
 PASS the question is closed 
-Traceback (most recent call last):
-  File "/home/runner/work/Sentry/Sentry/e2e/run.py", line 294, in <module>
-    home()
-    ~~~~^^
-  File "/home/runner/work/Sentry/Sentry/e2e/run.py", line 112, in home
-    if 'Settings' in U:
-                     ^
-NameError: name 'U' is not defined
+PASS the current status screen opens 
+PASS the app is still running after current status 
+PASS the intro messages screen opens 
+PASS the app is still running after intro messages 
+PASS the know when to stop screen opens 
+PASS the app is still running after know when to stop 
+PASS the chat summaries screen opens 
+PASS the app is still running after chat summaries 
+PASS the corrections screen opens 
+PASS the app is still running after corrections 
+PASS the ask me screen opens 
+PASS the app is still running after ask me 
+PASS a person page opens 
+PASS nothing crashed 
+PASS the app is still running 
+
+ALL PASSED (36 checks)
