@@ -34,6 +34,12 @@ object EventType {
     const val AUTO_SENT = "auto_sent"
     const val SEND_FAILED = "send_failed"
     const val VOICE_CALL = "voice_call"
+    /** An intro message Sentry sent on its own, without asking an AI. */
+    const val INTRO_REPLY = "intro_reply"
+    /** Sent the "let me check" line and asked the owner for a fact. */
+    const val ASKED_OWNER = "asked_owner"
+    /** The owner's answer, sent to the chat from the Ask me screen. */
+    const val ANSWER_SENT = "answer_sent"
 }
 
 object Outcome {
@@ -134,6 +140,65 @@ data class QuotaLimit(
     val exhaustedDay: String,
 )
 
+/** Everything the owner saved about one person. The profile is encrypted JSON. See Person in prefs. */
+@Entity(tableName = "person_profiles", indices = [Index("name")])
+class PersonProfileRow(
+    @PrimaryKey val personKey: String,
+    val name: String,
+    /** Encrypted with [SecretBox]. */
+    val profile: ByteArray? = null,
+    val updatedAt: Long,
+)
+
+/** Topics, questions already asked and open requests of one chat. Encrypted, never in groups' memory. */
+@Entity(tableName = "chat_summaries")
+class ChatSummaryRow(
+    @PrimaryKey val chatKey: String,
+    val chatName: String = "",
+    /** Encrypted with [SecretBox]. */
+    val summary: ByteArray? = null,
+    /** Newest message that is part of the summary. */
+    val coveredUntil: Long = 0,
+    val updatedAt: Long = 0,
+)
+
+/** The intro messages already sent in a chat, so the next one takes its turn. */
+@Entity(tableName = "chat_intros")
+class ChatIntroRow(
+    @PrimaryKey val chatKey: String,
+    val sentAt: Long,
+    val count: Int,
+)
+
+/** What the owner would have said. Both texts are encrypted. */
+@Entity(tableName = "corrections", indices = [Index("personKey"), Index("createdAt")])
+class CorrectionRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Empty means it applies to everyone. */
+    val personKey: String = "",
+    /** What the other person wrote, when the owner typed it. */
+    val theirs: ByteArray? = null,
+    val mine: ByteArray,
+    val createdAt: Long,
+)
+
+/** A fact Sentry needed and asked the owner for, with the chat that is waiting for it. */
+@Entity(tableName = "open_questions", indices = [Index("answered")])
+class OpenQuestionRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val chatKey: String,
+    val packageName: String = "",
+    val chatName: String = "",
+    /** Where the answer can be sent, until that notification is gone. */
+    val notificationKey: String = "",
+    /** Encrypted with [SecretBox]. */
+    val theirMessage: ByteArray? = null,
+    /** Encrypted with [SecretBox]. */
+    val missing: ByteArray? = null,
+    val askedAt: Long,
+    val answered: Boolean = false,
+)
+
 /** One row per quota day that already had its notification. */
 @Entity(tableName = "daily_reports")
 data class DailyReportRow(@PrimaryKey val quotaDay: String, val notifiedAt: Long)
@@ -147,6 +212,12 @@ data class CountRow(
 )
 
 data class ModelCount(val model: String, val count: Int)
+
+/** One name that wrote recently. */
+data class SenderRow(val sender: String, val chatKey: String, val ts: Long)
+
+/** One chat that had a message recently. */
+data class ChatRow(val chatKey: String, val sender: String, val ts: Long)
 
 @Dao
 abstract class ActivityDao {
@@ -263,6 +334,123 @@ abstract class ActivityDao {
         deleteMessagesBefore(before)
     }
 
+    // ---- people, summaries, intros, corrections and the questions Sentry asked
+
+    @Query("SELECT * FROM person_profiles ORDER BY name COLLATE NOCASE")
+    abstract fun watchPeople(): Flow<List<PersonProfileRow>>
+
+    @Query("SELECT * FROM person_profiles")
+    abstract suspend fun people(): List<PersonProfileRow>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun putPerson(row: PersonProfileRow)
+
+    @Query("DELETE FROM person_profiles WHERE personKey = :key")
+    abstract suspend fun deletePerson(key: String)
+
+    @Query("DELETE FROM person_profiles")
+    protected abstract suspend fun clearPeople()
+
+    @Query("SELECT * FROM chat_summaries ORDER BY updatedAt DESC")
+    abstract fun watchSummaries(): Flow<List<ChatSummaryRow>>
+
+    @Query("SELECT * FROM chat_summaries ORDER BY updatedAt DESC")
+    abstract suspend fun summaries(): List<ChatSummaryRow>
+
+    @Query("SELECT * FROM chat_summaries WHERE chatKey = :chatKey")
+    abstract suspend fun summary(chatKey: String): ChatSummaryRow?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun putSummary(row: ChatSummaryRow)
+
+    @Query("DELETE FROM chat_summaries WHERE chatKey = :chatKey")
+    abstract suspend fun deleteSummary(chatKey: String)
+
+    @Query("DELETE FROM chat_summaries WHERE updatedAt < :before")
+    protected abstract suspend fun deleteSummariesBefore(before: Long)
+
+    @Query("DELETE FROM chat_summaries")
+    protected abstract suspend fun clearSummaries()
+
+    @Query("SELECT * FROM chat_intros WHERE chatKey = :chatKey")
+    abstract suspend fun intro(chatKey: String): ChatIntroRow?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun putIntro(row: ChatIntroRow)
+
+    @Query("DELETE FROM chat_intros")
+    protected abstract suspend fun clearIntros()
+
+    @Query("SELECT * FROM corrections ORDER BY createdAt DESC LIMIT :limit")
+    abstract fun watchCorrections(limit: Int): Flow<List<CorrectionRow>>
+
+    @Query("SELECT * FROM corrections ORDER BY createdAt DESC LIMIT :limit")
+    abstract suspend fun corrections(limit: Int): List<CorrectionRow>
+
+    @Insert
+    abstract suspend fun insertCorrection(row: CorrectionRow): Long
+
+    @Query("UPDATE corrections SET mine = :mine WHERE id = :id")
+    abstract suspend fun updateCorrection(id: Long, mine: ByteArray)
+
+    @Query("DELETE FROM corrections WHERE id = :id")
+    abstract suspend fun deleteCorrection(id: Long)
+
+    @Query("DELETE FROM corrections")
+    protected abstract suspend fun clearCorrections()
+
+    @Query("SELECT * FROM open_questions WHERE answered = 0 ORDER BY askedAt DESC")
+    abstract fun watchQuestions(): Flow<List<OpenQuestionRow>>
+
+    @Query("SELECT * FROM open_questions WHERE answered = 0 ORDER BY askedAt DESC")
+    abstract suspend fun questions(): List<OpenQuestionRow>
+
+    @Insert
+    abstract suspend fun insertQuestion(row: OpenQuestionRow): Long
+
+    @Query("UPDATE open_questions SET answered = 1 WHERE id = :id")
+    abstract suspend fun markAnswered(id: Long)
+
+    @Query("DELETE FROM open_questions WHERE askedAt < :before")
+    protected abstract suspend fun deleteQuestionsBefore(before: Long)
+
+    @Query("DELETE FROM open_questions")
+    protected abstract suspend fun clearQuestions()
+
+    /** The newest message Sentry or the owner sent in this chat. */
+    @Query("SELECT text FROM chat_messages WHERE chatKey = :chatKey AND fromMe = 1 ORDER BY ts DESC, id DESC LIMIT 1")
+    abstract suspend fun lastOwnText(chatKey: String): ByteArray?
+
+    @Query("SELECT MAX(ts) FROM chat_messages WHERE chatKey = :chatKey AND fromMe = 0")
+    abstract suspend fun lastIncoming(chatKey: String): Long?
+
+    @Query("SELECT MAX(ts) FROM chat_messages WHERE chatKey = :chatKey AND fromMe = 1")
+    abstract suspend fun lastOwn(chatKey: String): Long?
+
+    /** People who wrote recently, for the People screen. */
+    @Query("SELECT sender, chatKey, MAX(ts) AS ts FROM chat_messages WHERE fromMe = 0 AND ts >= :since AND sender != '' GROUP BY sender ORDER BY ts DESC LIMIT :limit")
+    abstract suspend fun recentSenders(since: Long, limit: Int): List<SenderRow>
+
+    @Query("SELECT chatKey, sender, MAX(ts) AS ts FROM chat_messages WHERE ts >= :since AND sender != '' GROUP BY chatKey ORDER BY ts DESC LIMIT :limit")
+    abstract suspend fun recentChats(since: Long, limit: Int): List<ChatRow>
+
+    /** Applies the summary and question retention. */
+    @Transaction
+    open suspend fun deleteOldSummaries(before: Long, questionsBefore: Long) {
+        deleteSummariesBefore(before)
+        deleteQuestionsBefore(questionsBefore)
+    }
+
+    /** Every record of the new tables, for Delete all. */
+    @Transaction
+    open suspend fun clearSaved() {
+        clearPeople()
+        clearSummaries()
+        clearIntros()
+        clearCorrections()
+        clearQuestions()
+    }
+
     @Query("DELETE FROM events WHERE ts >= :from AND ts <= :to")
     protected abstract suspend fun deleteEventsBetween(from: Long, to: Long)
 
@@ -281,11 +469,18 @@ abstract class ActivityDao {
     entities = [
         ActivityEvent::class, ChatMessageRow::class, Total::class,
         QuotaLimit::class, DailyReportRow::class, PendingMessage::class,
+        PersonProfileRow::class, ChatSummaryRow::class, ChatIntroRow::class, CorrectionRow::class, OpenQuestionRow::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
-    // 2 adds pending_messages, 3 adds the times of requests and replies.
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    // 2 adds pending_messages, 3 adds the times of requests and replies, 4 adds people, chat summaries,
+    // intro messages, corrections and the questions Sentry asked the owner. Adding tables only, so
+    // Room generates and verifies the migration itself. Never destructive.
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
+    ],
 )
 abstract class ActivityDb : RoomDatabase() {
     abstract fun dao(): ActivityDao

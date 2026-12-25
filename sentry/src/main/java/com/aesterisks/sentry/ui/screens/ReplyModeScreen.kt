@@ -9,10 +9,12 @@ import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.ui.nav.SentryNav
 import com.aesterisks.sentry.ui.nav.SubScreen
 import com.aesterisks.sentry.ui.components.JCard
+import com.aesterisks.sentry.ui.components.JDivider
 import com.aesterisks.sentry.ui.components.JField
 import com.aesterisks.sentry.ui.components.JHint
 import com.aesterisks.sentry.ui.components.JSwitch
 import com.aesterisks.sentry.ui.components.PlainRow
+import com.aesterisks.sentry.ui.components.RowCard
 import com.aesterisks.sentry.ui.components.SectionLabel
 import com.aesterisks.sentry.ui.components.SubScreenScaffold
 
@@ -26,6 +28,13 @@ fun ReplyModeScreen() {
     val fallback4 by SentryPreferences.fallback4.state.collectAsState()
     val gap by SentryPreferences.fallbackGapMins.state.collectAsState()
     val lastAi by SentryAutoReplyManager.lastAiStatus.collectAsState()
+    val askMe by SentryPreferences.askMeEnabled.state.collectAsState()
+    val stop by SentryPreferences.stopWordsEnabled.state.collectAsState()
+    val statusOn by SentryPreferences.statusEnabled.state.collectAsState()
+    val statusText by SentryPreferences.statusText.state.collectAsState()
+    val summaryOn by SentryPreferences.summaryEnabled.state.collectAsState()
+    val correctionsOn by SentryPreferences.correctionsEnabled.state.collectAsState()
+    val introOn by SentryPreferences.introEnabled.state.collectAsState()
 
     SubScreenScaffold(title = "AI replies", onBack = { SentryNav.back() }) {
         JCard {
@@ -35,7 +44,24 @@ fun ReplyModeScreen() {
                 checked = aiDraft,
             ) { SentryPreferences.aiDraft.set(it) }
             PlainRow("Backup providers") { SentryNav.open(SubScreen.Providers) }
+            JDivider()
+            PlainRow("Ask me when a fact is missing", if (askMe) "On" else "Off") { SentryNav.open(SubScreen.AskMe) }
+            JDivider()
+            PlainRow("Know when to stop", if (stop) "On" else "Off") { SentryNav.open(SubScreen.StopWords) }
             lastAi?.let { JHint("Last AI attempt: $it") }
+        }
+
+        SectionLabel("WHAT SENTRY KNOWS")
+        RowCard {
+            PlainRow("Current status", if (statusOn) statusText.ifBlank { "On" } else "Off") { SentryNav.open(SubScreen.Status) }
+            JDivider()
+            PlainRow("Chat summaries", if (summaryOn) "On" else "Off") { SentryNav.open(SubScreen.Summaries) }
+            JDivider()
+            PlainRow("Corrections", if (correctionsOn) "On" else "Off") { SentryNav.open(SubScreen.Corrections) }
+            JDivider()
+            PlainRow("Intro messages", if (introOn) "On" else "Off") { SentryNav.open(SubScreen.Intros) }
+            JDivider()
+            PlainRow("People", "Notes and switches") { SentryNav.open(SubScreen.People) }
         }
 
         SectionLabel("FALLBACK REPLIES")

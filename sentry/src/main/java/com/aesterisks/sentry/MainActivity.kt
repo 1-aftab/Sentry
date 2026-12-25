@@ -57,7 +57,15 @@ import com.aesterisks.sentry.ui.screens.AppPageScreen
 import com.aesterisks.sentry.ui.screens.AppsScreen
 import com.aesterisks.sentry.ui.screens.AutoReplyScreen
 import com.aesterisks.sentry.ui.screens.ChatHistoryScreen
+import com.aesterisks.sentry.data.service.AttentionAlerts
+import com.aesterisks.sentry.ui.screens.AskMeScreen
 import com.aesterisks.sentry.ui.screens.ChatScreen
+import com.aesterisks.sentry.ui.screens.CorrectionsScreen
+import com.aesterisks.sentry.ui.screens.IntrosScreen
+import com.aesterisks.sentry.ui.screens.PersonProfileScreen
+import com.aesterisks.sentry.ui.screens.StatusScreen
+import com.aesterisks.sentry.ui.screens.StopWordsScreen
+import com.aesterisks.sentry.ui.screens.SummariesScreen
 import com.aesterisks.sentry.ui.screens.DashboardScreen
 import com.aesterisks.sentry.ui.screens.DataBackupScreen
 import com.aesterisks.sentry.ui.screens.ExamplesScreen
@@ -103,6 +111,7 @@ class MainActivity : ComponentActivity() {
         when (intent.getStringExtra(ProblemAlerts.EXTRA_SCREEN)) {
             ProblemAlerts.SCREEN_PERMISSIONS -> SentryNav.openFresh(SubScreen.SystemAuth)
             ProblemAlerts.SCREEN_AI -> SentryNav.openFresh(SubScreen.System)
+            AttentionAlerts.SCREEN_ASK -> SentryNav.openFresh(SubScreen.AskMe)
         }
     }
 }
@@ -203,6 +212,13 @@ private fun SubScreenContent(sub: SubScreen) {
         is SubScreen.AppPage -> AppPageScreen(sub.pkg)
         SubScreen.ReplyMode -> ReplyModeScreen()
         SubScreen.Schedule -> ScheduleScreen()
+        is SubScreen.PersonProfile -> PersonProfileScreen(sub.key)
+        SubScreen.Status -> StatusScreen()
+        SubScreen.Intros -> IntrosScreen()
+        SubScreen.StopWords -> StopWordsScreen()
+        SubScreen.Summaries -> SummariesScreen()
+        SubScreen.Corrections -> CorrectionsScreen()
+        SubScreen.AskMe -> AskMeScreen()
         SubScreen.FlaggedSentences -> FlaggedSentencesScreen()
         SubScreen.ActivityHistory -> ActivityHistoryScreen()
         SubScreen.ActivitySettings -> ActivitySettingsScreen()

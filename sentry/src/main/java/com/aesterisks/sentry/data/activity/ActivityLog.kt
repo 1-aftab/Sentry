@@ -5,6 +5,8 @@ import android.util.Log
 import com.aesterisks.sentry.data.ai.Providers
 import com.aesterisks.sentry.data.automation.LiveFeed
 import com.aesterisks.sentry.data.prefs.SentryPreferences
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +40,8 @@ object ActivityLog {
                     System.currentTimeMillis(),
                 )
                 purgeOld()
+                // Notes from before 1.9.0 become person profiles, once.
+                com.aesterisks.sentry.data.prefs.People.importOldNotes()
             }.onFailure { Log.e(TAG, "startup failed", it) }
             ready.complete(Unit)
         }
@@ -111,11 +115,15 @@ object ActivityLog {
         scope.launch { dao.markReviewed(id, System.currentTimeMillis()) }
     }
 
-    /** Applies the retention setting. All-time totals are kept. */
+    /** Applies the retention settings. All-time totals are kept. */
     suspend fun purgeOld() {
+        val now = System.currentTimeMillis()
         val days = SentryPreferences.retentionDays.value
-        if (days <= 0) return
-        dao.deleteBefore(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(days.toLong()))
+        if (days > 0) dao.deleteBefore(now - TimeUnit.DAYS.toMillis(days.toLong()))
+        val summaryDays = SentryPreferences.summaryRetentionDays.value
+        val summaries = if (summaryDays > 0) now - TimeUnit.DAYS.toMillis(summaryDays.toLong()) else 0L
+        // A question that is a week old can no longer be answered in its chat.
+        dao.deleteOldSummaries(summaries, now - TimeUnit.DAYS.toMillis(7))
     }
 
     fun applyRetention() {
@@ -134,7 +142,69 @@ object ActivityLog {
 
     fun deleteAll() {
         forgetSafely()
-        scope.launch { dao.deleteBetween(0, Long.MAX_VALUE) }
+        scope.launch {
+            dao.deleteBetween(0, Long.MAX_VALUE)
+            dao.clearSaved()
+        }
+    }
+
+    /** Everything the owner saved about people, chats and questions, as readable JSON for a backup. */
+    suspend fun exportData(): JSONObject {
+        val people = dao.people().map { row ->
+            JSONObject().put("key", row.personKey).put("name", row.name)
+                .put("profile", SecretBox.decrypt(row.profile).orEmpty())
+        }
+        val summaries = dao.summaries().map { row ->
+            JSONObject().put("chatKey", row.chatKey).put("chatName", row.chatName)
+                .put("summary", row.summary?.let(SecretBox::decrypt).orEmpty()).put("updatedAt", row.updatedAt)
+        }
+        val corrections = dao.corrections(200).map { row ->
+            JSONObject().put("personKey", row.personKey)
+                .put("theirs", row.theirs?.let(SecretBox::decrypt).orEmpty())
+                .put("mine", SecretBox.decrypt(row.mine).orEmpty())
+                .put("createdAt", row.createdAt)
+        }
+        return JSONObject().put("people", JSONArray(people)).put("summaries", JSONArray(summaries))
+            .put("corrections", JSONArray(corrections))
+    }
+
+    /** Puts [exportData] back. Nothing is deleted; the same person or chat is replaced. */
+    suspend fun importData(root: JSONObject?): Int {
+        if (root == null) return 0
+        var count = 0
+        runCatching {
+            val people = root.optJSONArray("people") ?: JSONArray()
+            for (i in 0 until people.length()) {
+                val o = people.optJSONObject(i) ?: continue
+                val key = o.optString("key").trim().ifEmpty { continue }
+                val name = o.optString("name").ifEmpty { key }
+                dao.putPerson(PersonProfileRow(key, name, SecretBox.encrypt(o.optString("profile")), System.currentTimeMillis()))
+                count++
+            }
+            val summaries = root.optJSONArray("summaries") ?: JSONArray()
+            for (i in 0 until summaries.length()) {
+                val o = summaries.optJSONObject(i) ?: continue
+                val chatKey = o.optString("chatKey").trim().ifEmpty { continue }
+                dao.putSummary(ChatSummaryRow(chatKey, o.optString("chatName"), SecretBox.encrypt(o.optString("summary")), 0L, o.optLong("updatedAt")))
+                count++
+            }
+            val corrections = root.optJSONArray("corrections") ?: JSONArray()
+            for (i in 0 until corrections.length()) {
+                val o = corrections.optJSONObject(i) ?: continue
+                val mine = o.optString("mine").trim()
+                if (mine.isEmpty()) continue
+                val encrypted = SecretBox.encrypt(mine) ?: continue
+                val theirs = o.optString("theirs")
+                dao.insertCorrection(
+                    CorrectionRow(
+                        0, o.optString("personKey"), theirs.takeIf { it.isNotBlank() }?.let(SecretBox::encrypt),
+                        encrypted, o.optLong("createdAt").takeIf { it > 0 } ?: System.currentTimeMillis(),
+                    ),
+                )
+                count++
+            }
+        }.onFailure { Log.e(TAG, "could not import saved data", it) }
+        return count
     }
 
     /** Deleting also removes the "already answered" marks, so old messages must be ignored. */
