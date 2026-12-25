@@ -3,22 +3,49 @@ Success
  Performing Streamed Install
 Success
 
-FAIL 1.8.0 answers a message []
-retry db no such table: events
-retry db no such table: events
-retry db no such table: events
-retry db no such table: events
-retry db no such table: events
-retry db no such table: events
-retry db no such table: chat_messages
-retry db no such table: chat_messages
-retry db no such table: chat_messages
-retry db no such table: chat_messages
-retry db no such table: chat_messages
-retry db no such table: chat_messages
-FAIL 1.8.0 database is version 3 [(0,)]
-Traceback (most recent call last):
-  File "/home/runner/work/Sentry/Sentry/e2e/run.py", line 192, in <module>
-    check('1.8.0 has records', before['select count(*) from events'][0][0] > 0, before)
-                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^
-IndexError: list index out of range
+
+PASS 1.8.0 starts 
+PASS 1.8.0 answers a message 
+PASS 1.8.0 database is version 3 
+PASS 1.8.0 has records 
+before upgrade 3 2
+Performing Streamed Install
+Success
+
+PASS the new version starts 
+PASS the database is version 4 
+PASS the new tables are there 
+PASS records of 1.8.0 are kept 
+PASS the chat memory is kept 
+PASS the old note became a person 
+PASS an older install keeps no hourly limit 
+PASS an "ok" gets no reply 
+PASS the live feed says why 
+PASS the intro comes first 
+PASS the question is answered after it 
+PASS Sentry says it will check 
+PASS the question is kept 
+PASS the owner is asked 
+PASS the Ask me screen opens 
+PASS the answer reaches the chat once 
+PASS the question is closed 
+FAIL tap Settings 
+FAIL tap Search settings 
+FAIL tap Current status 
+FAIL the current status screen opens ['Ask me', 'Ask me when a fact is missing', 'Instead of asking the person back, Sentry tells them it will check', 'Line sent to them', 'let me check and tell you', 'You get one notification per question. Write the answer below and tap Send: it goes to that chat once.', 'WAITING FOR YOU — 0', 'Nothing waiting.', 'Chat', 'Replies', 'Voice', 'Stats']
+PASS the app is still running after current status 
+PASS the intro messages screen opens 
+PASS the app is still running after intro messages 
+PASS the know when to stop screen opens 
+PASS the app is still running after know when to stop 
+PASS the chat summaries screen opens 
+PASS the app is still running after chat summaries 
+PASS the corrections screen opens 
+PASS the app is still running after corrections 
+PASS the ask me screen opens 
+PASS the app is still running after ask me 
+PASS a person page opens 
+PASS nothing crashed 
+PASS the app is still running 
+
+FAILED: ['tap Settings', 'tap Search settings', 'tap Current status', 'the current status screen opens']
