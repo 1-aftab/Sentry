@@ -1,0 +1,24 @@
+Performing Streamed Install
+Success
+ Performing Streamed Install
+Success
+
+FAIL 1.8.0 answers a message []
+retry db no such table: events
+retry db no such table: events
+retry db no such table: events
+retry db no such table: events
+retry db no such table: events
+retry db no such table: events
+retry db no such table: chat_messages
+retry db no such table: chat_messages
+retry db no such table: chat_messages
+retry db no such table: chat_messages
+retry db no such table: chat_messages
+retry db no such table: chat_messages
+FAIL 1.8.0 database is version 3 [(0,)]
+Traceback (most recent call last):
+  File "/home/runner/work/Sentry/Sentry/e2e/run.py", line 192, in <module>
+    check('1.8.0 has records', before['select count(*) from events'][0][0] > 0, before)
+                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^
+IndexError: list index out of range
