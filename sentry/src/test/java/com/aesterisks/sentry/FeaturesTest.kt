@@ -234,11 +234,14 @@ class FeaturesTest {
     @Test fun `the status is a fact the reply may use`() {
         val now = 1_000_000L
         val system = prompt(ReplyPrompt.Context(status = "In class", statusUntil = now + 3_600_000L), now).system
-        assertTrue(system.contains("CURRENT STATUS"))
+        assertTrue(system.contains("CURRENT STATUS, true right now"))
         assertTrue(system.contains("In class"))
         assertTrue(system.contains("may be answered from it"))
-        // An expired status is not used.
-        assertFalse(prompt(ReplyPrompt.Context(status = "In class", statusUntil = now - 1L), now).system.contains("CURRENT STATUS"))
+        // An expired status is not used, though the rules still mention that a status exists.
+        assertFalse(
+            prompt(ReplyPrompt.Context(status = "In class", statusUntil = now - 1L), now).system
+                .contains("CURRENT STATUS, true right now"),
+        )
         // Never a promise, whatever the status says.
         assertTrue(system.contains("never a promise"))
     }
@@ -310,14 +313,15 @@ class FeaturesTest {
     // ---------------------------------------------------------------- fallbacks
 
     @Test fun `a person without fallbacks gets only an alert`() {
-        assertEquals(FallbackRule.Step.SEND, FallbackRule.next(urgent = false, lastSentAt = 0L, now = 0L, gapMinutes = 30))
+        val later = 3_600_000L
+        assertEquals(FallbackRule.Step.SEND, FallbackRule.next(urgent = false, lastSentAt = 0L, now = later, gapMinutes = 30))
         assertEquals(
             FallbackRule.Step.TELL_OWNER,
-            FallbackRule.next(urgent = false, lastSentAt = 0L, now = 0L, gapMinutes = 30, allowed = false),
+            FallbackRule.next(urgent = false, lastSentAt = 0L, now = later, gapMinutes = 30, allowed = false),
         )
         assertEquals(
             FallbackRule.Step.TELL_OWNER_LOUDLY,
-            FallbackRule.next(urgent = true, lastSentAt = 0L, now = 0L, gapMinutes = 30, allowed = false),
+            FallbackRule.next(urgent = true, lastSentAt = 0L, now = later, gapMinutes = 30, allowed = false),
         )
     }
 
