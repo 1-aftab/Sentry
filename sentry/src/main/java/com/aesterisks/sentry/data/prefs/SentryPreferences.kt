@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.aesterisks.sentry.data.activity.TotalName
 import com.aesterisks.sentry.data.automation.FlagRules
+import com.aesterisks.sentry.data.automation.StopWords
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -76,6 +77,7 @@ object SentryPreferences {
     fun init(context: Context) {
         if (sp != null) return
         val p = context.getSharedPreferences("sentry_prefs", Context.MODE_PRIVATE)
+        val freshInstall = p.all.isEmpty()
         val fromOlderVersion = p.all.isNotEmpty() && !p.contains("settings_version")
         val s = context.getSharedPreferences("sentry_secret", Context.MODE_PRIVATE)
         moveKey(from = p, to = s)
@@ -91,7 +93,8 @@ object SentryPreferences {
             deflectLines.set(DEFLECT_LINES_1_7_0)
         }
         convertOldSettings()
-        settingsVersion.set(1)
+        upgradeSettings(freshInstall)
+        settingsVersion.set(2)
         val now = System.currentTimeMillis()
         if (ignoreBefore.value == 0L) ignoreBefore.set(now)
         if (reportSince.value == 0L) reportSince.set(now)
@@ -103,6 +106,16 @@ object SentryPreferences {
         if (to.contains("live_api_key") || to.edit().putString("live_api_key", old).commit()) {
             from.edit().remove("live_api_key").commit()
         }
+    }
+
+    /**
+     * Settings whose default changed. An install from before 1.9.0 had no hourly limit, and that is
+     * what it keeps; only new installs start at 10.
+     */
+    private fun upgradeSettings(freshInstall: Boolean) {
+        val p = sp ?: return
+        // An install from before 1.9.0 kept no limit, so it must not suddenly get one.
+        if (!freshInstall && !p.contains(hourlyLimit.key)) hourlyLimit.set(0)
     }
 
     /** Moves settings of older versions to where they are now. Also runs after restoring an old backup. */
@@ -190,8 +203,37 @@ object SentryPreferences {
     val scheduleEnabled = pref("schedule_enabled", false)
     val scheduleStart = pref("schedule_start", 22)   // hour 0..23 (inclusive)
     val scheduleEnd = pref("schedule_end", 7)        // hour 0..23 (exclusive)
-    /** Most replies in one chat within an hour. 0 = no limit. */
-    val hourlyLimit = pref("hourly_limit", 0)
+    /**
+     * Most replies in one chat within an hour. 0 = no limit. New installs start with 10; an older
+     * install keeps whatever it had.
+     */
+    val hourlyLimit = pref("hourly_limit", 10)
+
+    // ---- intro messages, current status and the features of 1.9.0
+    /** One greeting per person, before the first answer. Works without an AI. */
+    val introEnabled = pref("intro_enabled", false)
+    val intro1 = pref("intro_1", "Hi, this is {name}'s assistant. He's away for a bit, but I'll help if I can.")
+    val intro2 = pref("intro_2", "Hey, {name} isn't on his phone right now. This is his assistant.")
+    val intro3 = pref("intro_3", "Hi! {name} is busy at the moment, so I'm holding the fort.")
+    val intro4 = pref("intro_4", "")
+    /** Quiet hours after which a person gets another intro. */
+    val introQuietHours = pref("intro_quiet_hours", 6)
+    val statusEnabled = pref("status_enabled", true)
+    val statusText = pref("status_text", "")
+    /** When the status ends. 0 = no end. */
+    val statusUntil = pref("status_until", 0L)
+    val statusPresets = pref("status_presets", Status.DEFAULT_PRESETS)
+    /** Short acknowledgements need no reply. Checked on the phone. */
+    val stopWordsEnabled = pref("stop_words_enabled", true)
+    val stopWords = pref("stop_words", StopWords.DEFAULT_TEXT)
+    /** What the owner would have said, offered to the AI for the same person. */
+    val correctionsEnabled = pref("corrections_enabled", true)
+    /** One short summary of each chat, updated after a reply. Uses extra AI requests. */
+    val summaryEnabled = pref("summary_enabled", false)
+    val summaryRetentionDays = pref("summary_retention_days", 30)
+    /** When a fact is missing, Sentry asks the owner instead of asking the person back. */
+    val askMeEnabled = pref("ask_me_enabled", true)
+    val askMeLine = pref("ask_me_line", "let me check and tell you")
 
     // ---- VIP (bypass cooldown)
     val vipContacts = pref("vip_contacts", "")

@@ -18,10 +18,15 @@ import com.aesterisks.sentry.data.activity.PendingMessage
 import com.aesterisks.sentry.data.activity.SecretBox
 import com.aesterisks.sentry.data.activity.TotalName
 import com.aesterisks.sentry.data.ai.ReplyAi
+import com.aesterisks.sentry.data.ai.Summaries
+import com.aesterisks.sentry.data.activity.ChatIntroRow
 import com.aesterisks.sentry.data.prefs.AppRules
 import com.aesterisks.sentry.data.prefs.AppSettings
 import com.aesterisks.sentry.data.prefs.OwnerProfile
+import com.aesterisks.sentry.data.prefs.People
+import com.aesterisks.sentry.data.prefs.Person
 import com.aesterisks.sentry.data.prefs.SentryPreferences
+import com.aesterisks.sentry.data.prefs.Status
 import com.aesterisks.sentry.data.service.AttentionAlerts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -123,6 +128,8 @@ object SentryAutoReplyManager {
     }
 
     private class Draft(val text: String, val type: String, val model: String = "", val reason: String = "") : Plan()
+    /** Sends the "I'll check" line and asks the owner for the fact the AI was missing. */
+    private class AskOwner(val line: String, val missing: String, val reason: String) : Plan()
     /** The AI or the owner's rules leave it to the owner. */
     private class Alert(val reason: String) : Plan()
     private class Skip(val reason: String) : Plan()
@@ -494,13 +501,20 @@ object SentryAutoReplyManager {
             // Also catches a code that was split over two texts.
             val secret = batch.any { it.secret } ||
                 PrivateContent.isSecret(batch.joinToString(" ") { it.text })
+            val person = runCatching { People.of(chat.name) }.getOrNull()
             val plan = when {
                 secret || chat.handle == null -> null
                 overHourlyLimit(chat) -> Skip("Hourly reply limit for this chat")
                 else -> {
-                    delay(draftAt - System.currentTimeMillis())
-                    show(chat, batch, LiveFeed.Stage.WRITING)
-                    decide(chat, batch)
+                    // The greeting comes first and needs no AI, so it goes out at once.
+                    withContext(NonCancellable) { greetIfDue(chat, batch, person) }
+                    // "ok" and "👍" are answered on the phone, without asking anyone.
+                    if (nothingToAnswer(chat, batch, person)) Skip("Nothing to answer")
+                    else {
+                        delay(draftAt - System.currentTimeMillis())
+                        show(chat, batch, LiveFeed.Stage.WRITING)
+                        decide(chat, batch, person)
+                    }
                 }
             }
             delay(sendAt - System.currentTimeMillis())
@@ -530,6 +544,7 @@ object SentryAutoReplyManager {
             secret -> block(chat, batch)
             plan is Skip -> batch.forEach { skip(chat, it, plan.reason) }
             plan is Alert -> alert(chat, batch, plan.reason, plan.ai)
+            plan is AskOwner -> askOwner(chat, batch, plan)
             plan is Unsure -> giveUp(chat, batch, plan.reason, ai = plan.ai)
             else -> deliver(chat, batch, plan as? Draft)
         }
@@ -602,7 +617,13 @@ object SentryAutoReplyManager {
                 EventType.AUTO_SENT, chat.app, last.key, sender, chat.key, total = TotalName.WA_AUTO_SENT,
             )
         }
+        // Remembering the chat happens after the reply, outside its 10 second budget.
+        if (!shielded) Summaries.updateLater(chat.key, chat.name, chat.app, promptLines(chat, batch), draft.text)
     }
+
+    /** The messages of one batch as the prompt sees them. */
+    private fun promptLines(chat: Chat, batch: List<Incoming>): List<ReplyPrompt.Line> =
+        batch.map { ReplyPrompt.Line(if (chat.isGroup) it.sender else "them", it.text) }
 
     /** Codes, passwords and bank details get no reply. Their text is not saved or sent anywhere. */
     private suspend fun block(chat: Chat, batch: List<Incoming>) {
@@ -694,17 +715,144 @@ object SentryAutoReplyManager {
         false
     }
 
+    // ---------------------------------------------------------------- greetings, short replies, questions
+
+    /**
+     * Sends the intro message when a person writes for the first time, or after a long quiet spell.
+     * It needs no AI, and it keeps the old reply coming right after it.
+     */
+    private suspend fun greetIfDue(chat: Chat, batch: List<Incoming>, person: Person?) {
+        val on = person?.on(People.INTRO, SentryPreferences.introEnabled.value) ?: SentryPreferences.introEnabled.value
+        val lines = Intros.lines()
+        val handle = chat.handle
+        if (!on || chat.isGroup || lines.isEmpty() || handle == null) return
+        val now = System.currentTimeMillis()
+        val before = runCatching { ActivityLog.dao.lastIncoming(chat.key) }.getOrNull() ?: 0L
+        val sent = runCatching { ActivityLog.dao.intro(chat.key) }.getOrNull()
+        if (!Intros.due(on, chat.isGroup, before, sent?.sentAt ?: 0L, SentryPreferences.introQuietHours.value, now)) return
+        val text = Intros.text(lines, sent?.count ?: 0, OwnerProfile.name)
+        if (text.isEmpty() || !send(handle, text)) return
+        runCatching { ActivityLog.dao.putIntro(ChatIntroRow(chat.key, now, (sent?.count ?: 0) + 1)) }
+        // It is a message from the owner's phone, so the AI must see it too.
+        runCatching {
+            ActivityLog.dao.insert(
+                ChatMessageRow(
+                    messageKey = "reply:intro:${ActivityLog.hash("${chat.key}|$now")}",
+                    chatKey = chat.key, ts = now, fromMe = true, sender = "", text = SecretBox.encrypt(text),
+                ),
+            )
+        }
+        chat.repliedAt = now
+        chat.lastReply = text
+        val key = batch.first().key
+        LiveFeed.put(
+            LiveFeed.Item(
+                id = "$key:intro", sender = senders(chat, batch), app = chat.app, stage = LiveFeed.Stage.SENT,
+                at = now, tookMs = now - batch.first().arrivedAt, detail = "intro message",
+            ),
+        )
+        ActivityLog.record(
+            EventType.INTRO_REPLY, chat.app, ActivityLog.hash("intro|${chat.key}|$now"), senders(chat, batch),
+            chat.key, reply = text, tookMs = now - batch.first().arrivedAt,
+        )
+    }
+
+    /** True when the whole batch is an acknowledgement that needs no answer at all. */
+    private suspend fun nothingToAnswer(chat: Chat, batch: List<Incoming>, person: Person?): Boolean {
+        val on = person?.on(People.STOP, SentryPreferences.stopWordsEnabled.value) ?: SentryPreferences.stopWordsEnabled.value
+        if (!on) return false
+        val last = runCatching { ActivityLog.dao.lastOwnText(chat.key) }.getOrNull()
+            ?.let(SecretBox::decrypt).orEmpty().ifEmpty { chat.lastReply }
+        return StopWords.needsNoReply(batch.map { it.text }, last, enabled = true)
+    }
+
+    /**
+     * Sends the "I'll check" line once, stores the question and tells the owner. The answer is sent
+     * later from the Ask me screen.
+     */
+    private suspend fun askOwner(chat: Chat, batch: List<Incoming>, plan: AskOwner) {
+        val last = batch.last()
+        runCatching { ActivityLog.dao.markSending(batch.map { it.key }) }
+        val sent = chat.handle?.let { send(it, plan.line) } == true ||
+            SentryNotificationListener.currentReplyHandle(chat.notificationKey)?.let { send(it, plan.line) } == true
+        batch.forEach { remember(chat, it) }
+        if (!sent) {
+            giveUp(chat, batch, "The notification had no reply button", plan.line, ai = plan.ai)
+            return
+        }
+        val now = System.currentTimeMillis()
+        chat.repliedAt = now
+        chat.lastReply = plan.line
+        batch.map { it.sender }.distinct().forEach { chat.repliedTo[it] = now }
+        runCatching {
+            ActivityLog.dao.insert(
+                ChatMessageRow(
+                    messageKey = "reply:${last.key}", chatKey = chat.key, ts = now, fromMe = true,
+                    sender = "", text = SecretBox.encrypt(plan.line),
+                ),
+            )
+        }
+        AskMe.open(chat.key, chat.packageName, chat.name, chat.notificationKey, contentOf(batch), plan.missing)
+        show(chat, batch, LiveFeed.Stage.SENT, "asked you for a fact", now - batch.first().arrivedAt, plan.ai)
+        ActivityLog.record(
+            EventType.ASKED_OWNER, chat.app, last.key, senders(chat, batch), chat.key, plan.reason,
+            content = contentOf(batch), reply = plan.line, tookMs = now - batch.first().arrivedAt, trace = plan.ai,
+        )
+        AttentionAlerts.question(chat.key, chat.packageName, senders(chat, batch), chat.app, plan.missing)
+    }
+
+    /** The result of sending the owner's answer from the Ask me screen. */
+    class AskResult(val ok: Boolean, val message: String)
+
+    /** False when the notification of that chat is gone, so there is no way to send anything. */
+    fun canAnswer(chatKey: String, notificationKey: String): Boolean =
+        chats[chatKey]?.handle != null || SentryNotificationListener.currentReplyHandle(notificationKey) != null
+
+    /**
+     * Sends the owner's answer to the chat that asked, exactly once. The question is only marked as
+     * answered when the message really went out.
+     */
+    suspend fun answerQuestion(question: AskMe.Question, answer: String): AskResult = lock.withLock {
+        val text = SentryAutoReplyHelper.sanitizeText(answer).take(500)
+        if (text.isEmpty()) return@withLock AskResult(false, "Write an answer first")
+        val chat = chats[question.chatKey]
+        val handle = chat?.handle ?: SentryNotificationListener.currentReplyHandle(question.notificationKey)
+        val gone = "That chat can no longer be replied to from here. Open ${question.chatName} and answer there."
+        if (handle == null) return@withLock AskResult(false, gone)
+        if (!send(handle, text)) return@withLock AskResult(false, gone)
+        AskMe.answered(question.id)
+        val now = System.currentTimeMillis()
+        runCatching {
+            ActivityLog.dao.insert(
+                ChatMessageRow(
+                    messageKey = "reply:answer:${question.id}", chatKey = question.chatKey, ts = now, fromMe = true,
+                    sender = "", text = SecretBox.encrypt(text),
+                ),
+            )
+        }
+        chat?.let {
+            it.repliedAt = now
+            it.lastReply = text
+        }
+        ActivityLog.record(
+            EventType.ANSWER_SENT, chat?.app ?: question.packageName, "answer:${question.id}", question.chatName,
+            question.chatKey, reply = text,
+        )
+        AskResult(true, "Sent to ${question.chatName}")
+    }
+
     // ---------------------------------------------------------------- writing
 
     /** Asks the AI what to do and what to write. When that fails, the owner's fallback replies are used. */
-    private suspend fun decide(chat: Chat, batch: List<Incoming>): Plan {
+    private suspend fun decide(chat: Chat, batch: List<Incoming>, person: Person?): Plan {
+        val aiOn = person?.on(People.AI, SentryPreferences.aiDraft.value) ?: SentryPreferences.aiDraft.value
         val noAi = when {
-            !SentryPreferences.aiDraft.value -> "AI replies are off"
+            !aiOn -> "AI replies are off"
             !ReplyAi.available -> "No API key"
             else -> null
         }
         if (noAi != null) {
-            return when (fallbackStep(chat, batch)) {
+            return when (fallbackStep(chat, batch, person)) {
                 FallbackRule.Step.SEND -> fallback(chat, noAi)
                 FallbackRule.Step.TELL_OWNER -> Skip("A fallback reply was sent a short while ago")
                 FallbackRule.Step.TELL_OWNER_LOUDLY -> Alert("This may be urgent")
@@ -719,20 +867,53 @@ object SentryAutoReplyManager {
                 // Older versions kept some messages that are no longer sent to an AI.
                 SecretBox.decrypt(row.text)?.takeUnless(PrivateContent::isSecret)?.let { ReplyPrompt.Line(name, it) }
             }
-        val incoming = batch.map { ReplyPrompt.Line(if (chat.isGroup) it.sender else "them", it.text) }
-        val prompt = ReplyPrompt.build(chat.app, chat.name, chat.isGroup, history, incoming, AppRules.of(chat.packageName).tone)
+        val context = runCatching { contextFor(chat, person) }.getOrDefault(ReplyPrompt.Context())
+        val prompt = ReplyPrompt.build(
+            chat.app, chat.name, chat.isGroup, history, promptLines(chat, batch), AppRules.of(chat.packageName).tone, context,
+        )
         val result = ReplyAi.ask(prompt, chat.app, batch.last().sender)
-        return planFor(chat, batch, result).also { it.ai = result.trace }
+        return planFor(chat, batch, result, person).also { it.ai = result.trace }
     }
 
-    private suspend fun planFor(chat: Chat, batch: List<Incoming>, result: ReplyAi.Result): Plan {
-        val answer = result.answer ?: return when (fallbackStep(chat, batch)) {
+    /** What the AI may know besides the profile: status, the summary, the owner's corrections. */
+    private suspend fun contextFor(chat: Chat, person: Person?): ReplyPrompt.Context {
+        val now = System.currentTimeMillis()
+        val summary = if (SentryPreferences.summaryEnabled.value) Summaries.text(chat.key) else ""
+        val corrections = if (Corrections.on(person)) {
+            Corrections.lines(Corrections.forPrompt(person?.key.orEmpty()))
+        } else {
+            ""
+        }
+        val intro = runCatching { ActivityLog.dao.intro(chat.key) }.getOrNull()
+        val lastOwn = runCatching { ActivityLog.dao.lastOwn(chat.key) }.getOrNull() ?: 0L
+        return ReplyPrompt.Context(
+            nickname = person?.nickname.orEmpty(),
+            note = person?.note.orEmpty(),
+            tone = person?.tone.orEmpty(),
+            language = person?.language.orEmpty(),
+            status = Status.forChat(person, now = now),
+            statusUntil = Status.untilForChat(person),
+            summary = summary,
+            corrections = corrections,
+            assistant = Intros.assistantStillOn(
+                intro?.sentAt ?: 0L, lastOwn, SentryPreferences.introQuietHours.value, now,
+            ),
+            askMe = AskMe.enabled(person),
+        )
+    }
+
+    private suspend fun planFor(chat: Chat, batch: List<Incoming>, result: ReplyAi.Result, person: Person?): Plan {
+        val answer = result.answer ?: return when (fallbackStep(chat, batch, person)) {
             FallbackRule.Step.SEND -> fallback(chat, result.problem)
             FallbackRule.Step.TELL_OWNER -> unsure("${result.problem}. A fallback reply was sent a short while ago")
             FallbackRule.Step.TELL_OWNER_LOUDLY -> unsure(result.problem)
         }
         val decision = answer.decision
         setAiStatus("OK via ${answer.model}")
+        // A missing fact, only when the owner asked to be asked.
+        if (decision.action == FlagAction.REPLY && decision.needs.isNotBlank() && AskMe.enabled(person)) {
+            return AskOwner(AskMe.line(), AskMe.missing(decision.needs), decision.reason).also { it.ai = answer.model }
+        }
         return when (decision.action) {
             FlagAction.ALERT -> Alert(decision.reason.ifEmpty { "Needs you" })
             FlagAction.DEFLECT -> {
@@ -752,12 +933,15 @@ object SentryAutoReplyManager {
         _lastAiStatus.value = "$message · ${SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())}"
     }
 
-    private suspend fun fallbackStep(chat: Chat, batch: List<Incoming>): FallbackRule.Step {
+    private suspend fun fallbackStep(chat: Chat, batch: List<Incoming>, person: Person?): FallbackRule.Step {
+        // This person may have fallback replies switched off, so only the owner is told.
+        val allowed = person?.on(People.FALLBACK, true) ?: true
         // The records also know about replies from before a restart.
         val last = maxOf(chat.fallbackAt, runCatching { ActivityLog.dao.lastFallback(chat.key) }.getOrNull() ?: 0L)
         return FallbackRule.next(
             urgent = batch.any { PrivateContent.looksUrgent(it.text) },
             lastSentAt = last, now = System.currentTimeMillis(), gapMinutes = SentryPreferences.fallbackGapMins.value,
+            allowed = allowed,
         )
     }
 

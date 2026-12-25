@@ -162,6 +162,38 @@ object ReplyAi {
         attempt = attempt, outcome = outcome, httpStatus = status, reason = reason, tookMs = tookMs,
     )
 
+    /**
+     * Asks for plain text, such as the summary of a chat: Gemini first, then the backups in their
+     * order. It never touches a reply, so it runs outside the 10 second budget.
+     */
+    suspend fun askText(system: String, user: String, app: String, budgetMs: Long = 15_000L): String? {
+        if (hasGemini) {
+            val result = try {
+                GeminiApi.generate(
+                    platform = app, sender = "", budgetMs = budgetMs, attemptTimeoutMs = budgetMs,
+                    switchAfterMs = budgetMs, disableThinking = true, hasBackup = Providers.usable.isNotEmpty(),
+                ) { ReplyPrompt.textPayload(system, user, it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            result?.text?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        val prompt = ReplyPrompt.Prompt(system, user)
+        for (provider in Providers.usable.filter { Health.shared.rest(it.tag) == null }) {
+            val attempt = try {
+                OpenAiApi.askText(provider, prompt, budgetMs)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            (attempt as? Attempt.Text)?.text?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        return null
+    }
+
     // ---------------------------------------------------------------- testing a provider
 
     class Test(val ok: Boolean, val message: String)

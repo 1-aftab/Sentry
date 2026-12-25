@@ -34,6 +34,14 @@ sealed interface SubScreen {
     /** Settings of one app. */
     data class AppPage(val pkg: String) : SubScreen
     data object ReplyMode : SubScreen
+    /** One person's profile, note, style and switches. */
+    data class PersonProfile(val key: String) : SubScreen
+    data object Status : SubScreen
+    data object Intros : SubScreen
+    data object StopWords : SubScreen
+    data object Summaries : SubScreen
+    data object Corrections : SubScreen
+    data object AskMe : SubScreen
     data object Schedule : SubScreen
     data object FlaggedSentences : SubScreen
 
@@ -52,10 +60,11 @@ private val REPLY_SCREENS = setOf(
     SubScreen.ReplyMode,
     SubScreen.Schedule,
     SubScreen.FlaggedSentences,
+    SubScreen.AskMe,
 )
 
 /** Screens that open beside the Replies list on wide layouts. */
-fun SubScreen.besideReplies(): Boolean = this in REPLY_SCREENS || this is SubScreen.AppPage
+fun SubScreen.besideReplies(): Boolean = this in REPLY_SCREENS || this is SubScreen.AppPage || this is SubScreen.PersonProfile
 
 /** The open sub-screens. Back returns to the one before, or to the tab. */
 object SentryNav {

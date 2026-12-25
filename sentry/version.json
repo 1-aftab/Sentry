@@ -1,19 +1,19 @@
 {
-  "version_code": 12,
-  "version_name": "1.8.0",
+  "version_code": 13,
+  "version_name": "1.9.0",
   "min_supported_version_code": 1,
-  "release_notes": "Sentry answers faster and keeps answering when Gemini can't: you can add backup AI providers such as Groq and OpenRouter. Updating keeps your settings and records.",
+  "release_notes": "Sentry now remembers people, your current status and how you would have said something, and it can ask you for a fact instead of asking the other person. Updating keeps your settings and records.",
   "changelog": [
-    "Backup AI providers: Groq, OpenRouter or any OpenAI-compatible service, in your order, with a test button. Gemini stays first",
-    "If Gemini hasn't answered after 3 seconds, the first backup is asked too. The first valid answer is sent, never two",
-    "A provider with a used up limit is skipped until it resets, and one that keeps failing is skipped for a while",
-    "Shorter waits: replies go out as soon as 0.5 seconds after a finished message, or 1.5 seconds after an unfinished one",
-    "The live feed shows how long each reply took and which AI was asked",
-    "Fallback replies are back for when no AI answers within 10 seconds or its reply isn't safe. Choose the time between them: off, 10, 20, 30 or 60 minutes",
-    "If a message looks urgent and no AI can answer, you get an alert instead of a fallback reply",
-    "Casual questions about family, studies, health or mood get a short normal reply. Sensitive and serious ones are still deflected",
-    "Sentry makes up less about you. When it doesn't know something, it stays vague or asks back",
-    "Codes, passwords, card and bank messages are not sent to any provider"
+    "Person profiles: a note, a nickname, their own tone and language, their own status and their own on/off switches. Names can be linked across apps by you, never automatically",
+    "Current status: what you are doing right now, with a preset and an end time. Replies may use it as a fact until it ends",
+    "Chat summaries: one short summary per chat, updated after each reply and outside its time budget. View, edit, clear or set how long they are kept",
+    "Corrections: from the live feed, write what you would have said. A few relevant ones become examples for the AI. Nothing is sent by them",
+    "Know when to stop: \"ok\", \"hmm\" and \"👍\" get no reply, without asking any AI. A message that asks something is still answered",
+    "Ask me: when a fact is missing, Sentry says it will check, asks you and sends your answer to that chat once",
+    "Intro messages: up to four greetings that take turns on a person's first message or after a quiet spell, without any AI",
+    "Every new feature has its own switch, and every new screen is in the settings search",
+    "Record retention, the backup file and Delete all now cover the new data. The database updates without losing anything",
+    "An hourly limit per chat is still there: new installs start with 10 replies an hour, older ones keep what they had"
   ],
   "is_critical": false
 }

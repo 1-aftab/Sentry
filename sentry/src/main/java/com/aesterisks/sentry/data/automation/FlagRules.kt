@@ -48,8 +48,17 @@ object FlagRules {
     }.toString()
 }
 
-/** The AI's answer: what to do, why, and the text to send. */
-class Decision(val action: FlagAction, val reason: String, val reply: String) {
+/**
+ * The AI's answer: what to do, why, the text to send, and the one fact it is missing (only when the
+ * owner's "Ask me" is on).
+ */
+class Decision(
+    val action: FlagAction,
+    val reason: String,
+    val reply: String,
+    /** A fact about the owner that would answer the message, in a few words. Empty when nothing is missing. */
+    val needs: String = "",
+) {
     companion object {
         /** Null when the answer can't be trusted: broken JSON, an unknown action, or a reply without text. */
         fun parse(answer: String): Decision? {
@@ -60,7 +69,8 @@ class Decision(val action: FlagAction, val reason: String, val reply: String) {
             val reply = (json.opt("reply") as? String).orEmpty().trim().removeSurrounding("\"").trim().take(600)
             if (action == FlagAction.REPLY && reply.isEmpty()) return null
             val reason = SentryAutoReplyHelper.sanitizeText(json.opt("reason") as? String).take(120)
-            return Decision(action, reason, reply)
+            val needs = SentryAutoReplyHelper.sanitizeText(json.opt("needs") as? String).take(120)
+            return Decision(action, reason, reply, needs)
         }
 
         /** The same format as [schema], in the notation of OpenAI-compatible APIs. */
@@ -73,9 +83,10 @@ class Decision(val action: FlagAction, val reason: String, val reply: String) {
                     JSONObject()
                         .put("action", text().put("enum", JSONArray(FlagAction.entries.map { it.id })))
                         .put("reason", text())
-                        .put("reply", text()),
+                        .put("reply", text())
+                        .put("needs", text()),
                 )
-                .put("required", JSONArray(listOf("action", "reason", "reply")))
+                .put("required", JSONArray(listOf("action", "reason", "reply", "needs")))
                 .put("additionalProperties", false)
         }
 
@@ -89,10 +100,14 @@ class Decision(val action: FlagAction, val reason: String, val reply: String) {
                     JSONObject()
                         .put("action", text("What to do").put("enum", JSONArray(FlagAction.entries.map { it.id })))
                         .put("reason", text("Why, in at most eight English words, without quoting the message"))
-                        .put("reply", text("The exact text to send. Empty unless the action is reply")),
+                        .put("reply", text("The exact text to send. Empty unless the action is reply"))
+                        .put(
+                            "needs",
+                            text("A fact about the owner that is missing and would answer the message, in a few words. Empty when nothing is missing"),
+                        ),
                 )
-                .put("required", JSONArray(listOf("action", "reason", "reply")))
-                .put("propertyOrdering", JSONArray(listOf("action", "reason", "reply")))
+                .put("required", JSONArray(listOf("action", "reason", "reply", "needs")))
+                .put("propertyOrdering", JSONArray(listOf("action", "reason", "reply", "needs")))
         }
     }
 }

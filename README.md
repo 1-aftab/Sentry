@@ -24,6 +24,10 @@ Sentry reads incoming message notifications and answers them for you through the
 - **Auto-reply** for WhatsApp and WhatsApp Business. Telegram, Instagram, Messenger, Snapchat and Discord can be switched on. Each app has its own page with tone, groups and cooldown.
 - **Replies in your style.** Write a profile of up to 3,500 characters about yourself, add up to 20 example messages with your replies, and set tone, length, emoji use, humour and language.
 - **Backup AI providers.** Add Groq, OpenRouter or any other service with an OpenAI-compatible API. They answer when Gemini is slow, has no quota left or fails.
+- **Person profiles.** A note, a nickname, their own tone and language, their own status and their own switches for each person, with names linked across apps by you.
+- **Current status** such as "in class till evening", with a preset and an end time. Replies may use it as a fact until it ends.
+- **Chat summaries** and **corrections.** Each chat keeps a short summary of what was said, and what you would have said instead becomes an example for next time.
+- **Asks you when a fact is missing** instead of asking the other person back, and sends your answer to that chat once.
 - **Judges what a message means,** not single words. Ordinary messages get a reply, sensitive or serious private questions get your own deflection line, and emergencies notify you at once.
 - **Flagged sentences.** Write an example sentence and choose what happens when a message means the same.
 - **You choose who gets replies:** everyone, except the people and groups on your exclude list.
@@ -38,7 +42,9 @@ Sentry reads incoming message notifications and answers them for you through the
 - **Quick pause** from a home-screen widget, a Quick Settings tile or the notification.
 - **Activity records:** today's replies, API requests, failures, flagged and skipped messages, with a countdown to the Gemini quota reset.
 - **Daily report** notification at a time you choose, with every record and flagged messages you can mark as reviewed.
-- **Contact notes** and settings backup.
+- **Knows when to stop:** "ok", "hmm" and "👍" need no reply, and no AI is asked about them.
+- **Intro messages** on a person's first message or after a quiet spell. They work without an AI.
+- Settings backup, with people and summaries when you choose.
 
 ## Install
 
@@ -78,6 +84,13 @@ For each message, Sentry asks the next provider as soon as one fails, or when it
 
 Backup providers are only used for auto-replies. Chat and voice calls stay on Gemini. Free plans have small limits that change often, so check them on the provider's website.
 
+## People, status and corrections
+
+- **People** (under **Replies → People**) is where a person gets a note, a nickname, a tone and a language, a status of their own, and switches that differ from the app's. If the same person writes from two apps, add the other name there. Sentry never links two names by itself.
+- **Current status** (under **Settings → Rules → Current status**) tells Sentry what you are doing today. Replies may state it as a fact, and never turn it into a promise. It ends by itself.
+- **Corrections** (in the live feed, "Would have said") keep your own wording. Up to three relevant ones are added to a request as examples. They never send anything.
+- **Ask me** sends "let me check and tell you" instead of asking the person back, then waits for you on the Ask me screen.
+
 ## Updating
 
 Download the newer APK and open it. Android installs it **over the old version** and keeps your settings, chats and key. **Don't uninstall first**, because uninstalling deletes your data.
@@ -98,7 +111,7 @@ Sentry tells you when its models stop working. Open **Settings → System → Mo
 - **AI replies don't say they are AI.** They are written as if you typed them, so consider telling the people you talk to.
 - **AI makes mistakes.** Check the daily activity in **Stats** from time to time.
 - **Sentry keeps replying while you chat.** Opening a chat or replying yourself does not stop it. Tap **Pause** on the Replies tab, the widget, the Quick Settings tile or the notification when you want to take over.
-- **Two bots can keep answering each other.** If someone you talk to also uses an auto-reply, set an hourly limit under **Rules → Quiet hours and limit**.
+- **Two bots can keep answering each other.** If someone you talk to also uses an auto-reply, set an hourly limit under **Rules → Quiet hours and limit**. New installs start with 10 replies an hour in one chat.
 - **Automated replies can break an app's rules, and the app may restrict your account.** Discord forbids them on personal accounts and can close the account. Use Sentry at your own risk.
 - **Messenger, Snapchat and Discord are new.** Watch the first replies there. Snapchat often hides the message text, and Sentry can't answer those.
 
@@ -108,6 +121,9 @@ Sentry tells you when its models stop working. Open **Settings → System → Mo
 - When AI replies are on, the message, the sender's name, up to 24 recent messages from that chat, your profile and example replies and, in private chats, any notes you saved are sent to **Google's Gemini API** using your key. Chat and voice calls also go to Gemini. Google's terms apply.
 - If you add backup providers, the same data goes to them when they are asked for a reply, under their own terms. Without any, nothing is sent to anyone but Google.
 - Message records and chat memory stay on your phone. Their text is encrypted, left out of phone backups, and deleted after 30 days by default. You can choose 7 days, 90 days or forever, or delete them at any time.
+- People profiles, chat summaries, corrections and the questions waiting for you are encrypted the same way, and the last three are deleted with the records. A status and your switches are ordinary settings.
+- A chat summary is written by the AI after a reply. It holds only what was said in that chat, never a code, password or bank detail.
+- The backup file holds your settings only. People, summaries and corrections are added when you tick that option, and then the file shows them in readable form.
 - In Chat, asking about your messages (such as "summarise today's replies") also sends today's records, with names and texts, to Gemini.
 - Your keys, settings and AI chats are in the app's private storage. The keys and chats are left out of Android's own backup, so you need to enter the keys again on a new phone.
 - Exported settings files leave out your API keys unless you switch it on. **Don't share a file that includes them.**

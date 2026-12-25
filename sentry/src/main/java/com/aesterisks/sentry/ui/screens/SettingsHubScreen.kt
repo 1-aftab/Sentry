@@ -39,8 +39,8 @@ private val PAGES = listOf(
     Page("Example replies", "examples how i text writing style", SubScreen.Examples),
     Page("Apps", "groups mention handle @ username tone cooldown gap", SubScreen.Apps),
     Page("Flagged sentences", "safety sensitive deflect alert emergency otp code password", SubScreen.FlaggedSentences),
-    Page("People", "exclude contacts vip notes who gets replies", SubScreen.People),
-    Page("Quiet hours and limit", "schedule night pause time hourly bot loop", SubScreen.Schedule),
+    Page("People", "exclude contacts vip notes who gets replies nickname tone language link names", SubScreen.People),
+    Page("Quiet hours and limit", "schedule night pause time hourly limit slider bot loop", SubScreen.Schedule),
     Page("AI replies", "fallback template without ai time gap minutes", SubScreen.ReplyMode),
     Page("System", "gemini api key problem alerts notifications", SubScreen.System),
     Page("Models", "gemini model test voice name", SubScreen.Models),
@@ -48,6 +48,12 @@ private val PAGES = listOf(
     Page("Permissions", "battery microphone contacts notification access autostart", SubScreen.SystemAuth),
     Page("Backup", "export import restore data", SubScreen.DataBackup),
     Page("Report, quota and records", "daily report activity retention delete history", SubScreen.ActivitySettings),
+    Page("Current status", "status busy away today travelling what i am doing", SubScreen.Status),
+    Page("Intro messages", "intro greeting hello first message assistant", SubScreen.Intros),
+    Page("Know when to stop", "ok hmm stop words acknowledgement ignore short", SubScreen.StopWords),
+    Page("Chat summaries", "summary memory topics questions asked context retention", SubScreen.Summaries),
+    Page("Corrections", "correction what i would have said examples", SubScreen.Corrections),
+    Page("Ask me", "missing fact ask me check question answer notify", SubScreen.AskMe),
     Page("About", "version updates releases", SubScreen.About),
 ) + ChatApps.all.map { Page(it.name, "app groups tone cooldown", SubScreen.AppPage(it.pkg)) }
 

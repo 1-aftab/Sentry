@@ -60,6 +60,7 @@ object LiveFeed {
     private val FINISHED = listOf(
         EventType.AI_REPLY, EventType.FALLBACK_REPLY, EventType.SAFETY_REPLY,
         EventType.SKIPPED, EventType.SAFETY_BLOCKED, EventType.SEND_FAILED,
+        EventType.INTRO_REPLY, EventType.ASKED_OWNER, EventType.ANSWER_SENT,
     )
 
     private fun fromEvent(e: ActivityEvent) = Item(
@@ -84,6 +85,9 @@ object LiveFeed {
     fun replyKind(type: String): String = when (type) {
         EventType.FALLBACK_REPLY -> "fallback reply"
         EventType.SAFETY_REPLY -> "deflected"
+        EventType.INTRO_REPLY -> "intro message"
+        EventType.ASKED_OWNER -> "asked you for a fact"
+        EventType.ANSWER_SENT -> "your answer"
         else -> ""
     }
 

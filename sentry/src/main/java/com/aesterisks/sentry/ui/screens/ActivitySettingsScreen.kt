@@ -74,7 +74,8 @@ fun ActivitySettingsScreen() {
     if (confirmDelete) {
         DeleteDialog(
             "Delete all records?",
-            "Every activity record and the memory of every chat are removed for good. All-time totals stay.",
+            "Every activity record, the memory of every chat, the people you saved, the chat summaries and " +
+                "the questions waiting for you are removed for good. All-time totals stay.",
             onDismiss = { confirmDelete = false },
         ) { ActivityLog.deleteAll() }
     }

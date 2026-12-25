@@ -51,6 +51,10 @@ object OpenAiApi {
         }
     }
 
+    /** A plain answer without a fixed format, such as a chat summary. */
+    suspend fun askText(provider: AiProvider, prompt: ReplyPrompt.Prompt, timeoutMs: Long): Attempt =
+        once(provider, prompt, timeoutMs, plain = true)
+
     private suspend fun once(provider: AiProvider, prompt: ReplyPrompt.Prompt, timeoutMs: Long, plain: Boolean): Attempt {
         val base = Providers.baseUrl(provider.baseUrl) ?: return Attempt.Failed(Failure.ERROR, "the address must start with https://")
         val request = Request.Builder()
@@ -90,7 +94,8 @@ object OpenAiApi {
 
     private const val FORMAT = "\nAnswer with one JSON object and nothing else: " +
         "{\"action\": \"reply\" or \"deflect\" or \"ignore_and_alert\", \"reason\": \"at most eight English words\", " +
-        "\"reply\": \"the text to send, empty unless the action is reply\"}\n"
+        "\"reply\": \"the text to send, empty unless the action is reply\", " +
+        "\"needs\": \"the fact about the owner you are missing, or an empty string\"}\n"
 
     internal fun read(status: Int, body: String, now: Long, header: (String) -> String?): Attempt {
         val json = runCatching { JSONObject(body) }.getOrNull()

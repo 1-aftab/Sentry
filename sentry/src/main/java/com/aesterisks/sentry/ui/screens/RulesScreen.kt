@@ -19,6 +19,8 @@ fun RulesScreen() {
     val rules by SentryPreferences.flagRules.state.collectAsState()
     val excluded by SentryPreferences.excludedContacts.state.collectAsState()
     val aiDraft by SentryPreferences.aiDraft.state.collectAsState()
+    val statusOn by SentryPreferences.statusEnabled.state.collectAsState()
+    val askMe by SentryPreferences.askMeEnabled.state.collectAsState()
     SubScreenScaffold(title = "Rules", onBack = { SentryNav.back() }) {
         RowCard {
             PlainRow("Flagged sentences", FlagRules.parse(rules).size.toString()) { SentryNav.open(SubScreen.FlaggedSentences) }
@@ -28,6 +30,10 @@ fun RulesScreen() {
             PlainRow("Quiet hours and limit", quietHoursLabel()) { SentryNav.open(SubScreen.Schedule) }
             JDivider()
             PlainRow("AI replies", if (aiDraft) "On" else "Off") { SentryNav.open(SubScreen.ReplyMode) }
+            JDivider()
+            PlainRow("Current status", if (statusOn) "On" else "Off") { SentryNav.open(SubScreen.Status) }
+            JDivider()
+            PlainRow("Ask me", if (askMe) "On" else "Off") { SentryNav.open(SubScreen.AskMe) }
         }
     }
 }
