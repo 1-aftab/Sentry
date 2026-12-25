@@ -109,7 +109,7 @@ def pid():
 
 def home():
     for _ in range(5):
-        if 'Settings' in U:
+        if 'Settings' in visible():
             return
         back()
         time.sleep(1)
