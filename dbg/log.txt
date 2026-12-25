@@ -1,53 +1,22 @@
 ---- tests
-  <testcase name="a missing fact is read from the answer" classname="com.aesterisks.sentry.FeaturesTest" time="0.003"/>
-  <testcase name="a person without fallbacks gets only an alert" classname="com.aesterisks.sentry.FeaturesTest" time="0.007">
-    <failure message="java.lang.AssertionError: expected:&lt;SEND&gt; but was:&lt;TELL_OWNER&gt;" type="java.lang.AssertionError">java.lang.AssertionError: expected:&lt;SEND&gt; but was:&lt;TELL_OWNER&gt;
-	at org.junit.Assert.fail(Assert.java:89)
-	at org.junit.Assert.failNotEquals(Assert.java:835)
-	at org.junit.Assert.assertEquals(Assert.java:120)
-	at org.junit.Assert.assertEquals(Assert.java:146)
-	at com.aesterisks.sentry.FeaturesTest.a person without fallbacks gets only an alert(FeaturesTest.kt:313)
-	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
-	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
-	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
-	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
-	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
-	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
-	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
---
-  <testcase name="a greeting goes out on the first message and after a silence" classname="com.aesterisks.sentry.FeaturesTest" time="0.002"/>
-  <testcase name="the status is a fact the reply may use" classname="com.aesterisks.sentry.FeaturesTest" time="0.001">
-    <failure message="java.lang.AssertionError" type="java.lang.AssertionError">java.lang.AssertionError
-	at org.junit.Assert.fail(Assert.java:87)
-	at org.junit.Assert.assertTrue(Assert.java:42)
-	at org.junit.Assert.assertFalse(Assert.java:65)
-	at org.junit.Assert.assertFalse(Assert.java:75)
-	at com.aesterisks.sentry.FeaturesTest.the status is a fact the reply may use(FeaturesTest.kt:241)
-	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
-	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
-	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
-	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
-	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
-	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
-	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
 ---- tail
+w: file:///home/runner/work/Sentry/Sentry/sentry/src/main/java/com/aesterisks/sentry/ui/screens/AppsScreen.kt:94:13 'fun Slider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., valueRange: ClosedFloatingPointRange<Float> = ..., steps: Int = ..., onValueChangeFinished: (() -> Unit)? = ..., colors: SliderColors = ..., interactionSource: MutableInteractionSource = ...): Unit' is deprecated. Use the Slider overload that accepts SliderState, onValueChange, and onValueChangeFinished instead.
+w: file:///home/runner/work/Sentry/Sentry/sentry/src/main/java/com/aesterisks/sentry/ui/screens/ChatScreen.kt:316:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///home/runner/work/Sentry/Sentry/sentry/src/main/java/com/aesterisks/sentry/ui/screens/MeScreen.kt:126:17 'fun Slider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., valueRange: ClosedFloatingPointRange<Float> = ..., steps: Int = ..., onValueChangeFinished: (() -> Unit)? = ..., colors: SliderColors = ..., interactionSource: MutableInteractionSource = ...): Unit' is deprecated. Use the Slider overload that accepts SliderState, onValueChange, and onValueChangeFinished instead.
+w: file:///home/runner/work/Sentry/Sentry/sentry/src/main/java/com/aesterisks/sentry/ui/screens/StatusScreen.kt:128:9 'fun Slider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = ..., enabled: Boolean = ..., valueRange: ClosedFloatingPointRange<Float> = ..., steps: Int = ..., onValueChangeFinished: (() -> Unit)? = ..., colors: SliderColors = ..., interactionSource: MutableInteractionSource = ...): Unit' is deprecated. Use the Slider overload that accepts SliderState, onValueChange, and onValueChangeFinished instead.
+w: file:///home/runner/work/Sentry/Sentry/sentry/src/main/java/com/aesterisks/sentry/ui/screens/VoiceScreen.kt:81:30 Condition is always 'true'.
 
-FeaturesTest > the status is a fact the reply may use FAILED
-    java.lang.AssertionError at FeaturesTest.kt:241
+> Task :sentry:compileDebugJavaWithJavac
+> Task :sentry:bundleDebugClassesToRuntimeJar
+> Task :sentry:bundleDebugClassesToCompileJar
+> Task :sentry:compressDebugJavaRes
+> Task :sentry:kspDebugUnitTestKotlin
+> Task :sentry:compileDebugUnitTestKotlin
+> Task :sentry:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :sentry:compressDebugUnitTestJavaRes
+> Task :sentry:extractDebugUnitTestJavaRes
+> Task :sentry:testDebugUnitTest
 
-101 tests completed, 2 failed
-
-> Task :sentry:testDebugUnitTest FAILED
-
-FAILURE: Build failed with an exception.
-
-* What went wrong:
-Execution failed for task ':sentry:testDebugUnitTest'.
-> There were failing tests. See the report at: file:///home/runner/work/Sentry/Sentry/sentry/build/reports/tests/testDebugUnitTest/index.html
-
-* Try:
-> Run with --scan to get full insights from a Build Scan (powered by Develocity).
-
-BUILD FAILED in 3m 33s
+BUILD SUCCESSFUL in 2m 52s
 29 actionable tasks: 29 executed
-exit code: 1
+exit code: 0
