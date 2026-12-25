@@ -107,6 +107,14 @@ def pid():
     return adb(f'pidof {P}').strip()
 
 
+def home():
+    for _ in range(5):
+        if 'Settings' in U:
+            return
+        back()
+        time.sleep(1)
+
+
 def shot(n):
     sh(f'adb exec-out screencap -p > {n}.png; convert {n}.png -resize 540x -quality 60 {n}.jpg')
     sh(f'rm {n}.png')
@@ -283,6 +291,7 @@ screens = [
 ]
 for query, title, marker in screens:
     shot_pid = pid()
+    home()
     tap('Settings')
     tap('Search settings')
     adb('input text ' + query)
@@ -296,6 +305,7 @@ for query, title, marker in screens:
     back()
 
 # one person
+home()
 tap('Settings')
 tap('Search settings')
 adb('input text people')
