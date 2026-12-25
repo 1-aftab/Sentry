@@ -22,9 +22,9 @@ jobs:
       - name: Build and collect errors
         run: |
           set +e
-          ./gradlew :sentry:compileDebugKotlin :sentry:compileDebugUnitTestKotlin --no-daemon --no-configuration-cache --console=plain > dbg/out.txt 2>&1
+          ./gradlew :sentry:testDebugUnitTest --no-daemon --no-configuration-cache --console=plain > dbg/out.txt 2>&1
           echo "exit code: $?" >> dbg/out.txt
-          { grep -E "^e: " dbg/out.txt | head -120; echo "----"; tail -25 dbg/out.txt; } > dbg/log.txt
+          { grep -E "^e: " dbg/out.txt | head -60; echo "---- tests"; grep -h -B2 -A12 "<failure" sentry/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | head -160; echo "---- tail"; tail -20 dbg/out.txt; } > dbg/log.txt
           true
       - name: Report back
         run: |
