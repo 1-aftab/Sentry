@@ -57,10 +57,10 @@ data class Person(
                 key = key,
                 name = name,
                 nickname = o.optString("nickname"),
-                note = o.optString("note").take(NOTE_MAX),
+                note = o.optString("note").take(People.NOTE_MAX),
                 tone = o.optString("tone"),
                 language = o.optString("language"),
-                aliases = aliases.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(ALIASES_MAX),
+                aliases = aliases.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(People.ALIASES_MAX),
                 switches = switches,
                 status = o.optString("status").take(Status.MAX_TEXT),
                 statusUntil = o.optLong("statusUntil"),
@@ -153,7 +153,7 @@ object People {
     /** Copies the notes of older versions in, once, without touching profiles that exist. */
     suspend fun importOldNotes(): Int {
         val json = SentryPreferences.contactNotes.value
-        if (runCatching { JSONObject(json) }.getOrNull()?.isEmpty != false) return 0
+        if ((runCatching { JSONObject(json) }.getOrNull()?.length() ?: 0) == 0) return 0
         val before = all()
         val after = mergeNotes(before, json)
         val added = after.filter { person -> before.none { it.key == person.key } }

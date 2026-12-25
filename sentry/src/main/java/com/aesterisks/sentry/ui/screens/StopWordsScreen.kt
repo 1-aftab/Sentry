@@ -8,7 +8,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.aesterisks.sentry.data.automation.StopWords
 import com.aesterisks.sentry.data.prefs.SentryPreferences
-import com.aesterisks.sentry.ui.components.ApprovalButton
 import com.aesterisks.sentry.ui.components.JCard
 import com.aesterisks.sentry.ui.components.JField
 import com.aesterisks.sentry.ui.components.JHint

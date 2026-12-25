@@ -12,7 +12,6 @@ import com.aesterisks.sentry.data.activity.ChatSummaryRow
 import com.aesterisks.sentry.data.activity.SecretBox
 import com.aesterisks.sentry.data.ai.Summaries
 import com.aesterisks.sentry.data.prefs.SentryPreferences
-import com.aesterisks.sentry.ui.components.ApprovalButton
 import com.aesterisks.sentry.ui.components.JCard
 import com.aesterisks.sentry.ui.components.JDialog
 import com.aesterisks.sentry.ui.components.JField
@@ -77,7 +76,7 @@ fun SummariesScreen() {
                 scope.launch {
                     val keep = text.trim().take(Summaries.MAX_CHARS)
                     ActivityLog.dao.putSummary(
-                        row.copy(summary = SecretBox.encrypt(keep), updatedAt = System.currentTimeMillis()),
+                        ChatSummaryRow(row.chatKey, row.chatName, SecretBox.encrypt(keep), row.coveredUntil, System.currentTimeMillis()),
                     )
                     editing = null
                 }

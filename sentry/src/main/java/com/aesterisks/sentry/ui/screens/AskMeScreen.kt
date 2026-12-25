@@ -13,7 +13,6 @@ import com.aesterisks.sentry.data.activity.SecretBox
 import com.aesterisks.sentry.data.automation.AskMe
 import com.aesterisks.sentry.data.automation.SentryAutoReplyManager
 import com.aesterisks.sentry.data.prefs.SentryPreferences
-import com.aesterisks.sentry.ui.components.ApprovalButton
 import com.aesterisks.sentry.ui.components.JCard
 import com.aesterisks.sentry.ui.components.JField
 import com.aesterisks.sentry.ui.components.JHint

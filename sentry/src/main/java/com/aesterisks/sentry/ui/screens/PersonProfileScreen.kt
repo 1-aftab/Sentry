@@ -11,7 +11,6 @@ import com.aesterisks.sentry.data.prefs.People
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.data.prefs.Person
 import com.aesterisks.sentry.data.prefs.Status
-import com.aesterisks.sentry.ui.components.ApprovalButton
 import com.aesterisks.sentry.ui.components.JCard
 import com.aesterisks.sentry.ui.components.JDialog
 import com.aesterisks.sentry.ui.components.JField

@@ -71,9 +71,9 @@ fun LiveFeedScreen() {
         saved?.let { JHint(it) }
         if (items.isEmpty()) JHint("Nothing in the last 24 hours.")
         Column {
-            items.forEach {
-                LiveRow(it, onCorrect = if (it.stage == LiveFeed.Stage.SENT) {
-                    { item -> correcting = item; mine = ""; theirs = "" }
+            items.forEach { item ->
+                LiveRow(item, onCorrect = if (item.stage == LiveFeed.Stage.SENT) {
+                    { correcting = item; mine = ""; theirs = "" }
                 } else {
                     null
                 })
