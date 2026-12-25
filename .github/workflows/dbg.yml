@@ -24,7 +24,9 @@ jobs:
           set +e
           ./gradlew :sentry:testDebugUnitTest --no-daemon --no-configuration-cache --console=plain > dbg/out.txt 2>&1
           echo "exit code: $?" >> dbg/out.txt
-          { grep -E "^e: " dbg/out.txt | head -60; echo "---- tests"; grep -h -B2 -A12 "<failure" sentry/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | head -160; echo "---- tail"; tail -20 dbg/out.txt; } > dbg/log.txt
+          { grep -E "^e: " dbg/out.txt | head -60; echo "---- tests"; grep -h -B2 -A12 "<failure" sentry/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | head -160; echo "---- tail"; tail -8 dbg/out.txt; } > dbg/log.txt
+          cp sentry/schemas/com.aesterisks.sentry.data.activity.ActivityDb/4.json dbg/schema4.json || true
+          rm -f dbg/out.txt
           true
       - name: Report back
         run: |
