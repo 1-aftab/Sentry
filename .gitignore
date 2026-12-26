@@ -25,3 +25,12 @@ keystore.properties
 
 # Files downloaded from Google Drive
 google_drive/
+
+# Emulator test scratch: the APKs it installs and what it writes while it runs
+e2e/*.apk
+e2e/*.jpg
+e2e/*.log
+e2e/*.jsonl
+e2e/*.txt
+e2e/result/
+e2e/__pycache__/

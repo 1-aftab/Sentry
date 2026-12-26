@@ -1,19 +1,18 @@
 {
-  "version_code": 13,
-  "version_name": "1.9.0",
+  "version_code": 14,
+  "version_name": "2.0.0",
   "min_supported_version_code": 1,
-  "release_notes": "Sentry now remembers people, your current status and how you would have said something, and it can ask you for a fact instead of asking the other person. Updating keeps your settings and records.",
+  "release_notes": "A long-term release. Plans, meetings and promises now go to you instead of a guess, Sentry can stop a draft the moment you reply, and the settings are grouped into five short pages. Updating keeps your settings and records.",
   "changelog": [
-    "Person profiles: a note, a nickname, their own tone and language, their own status and their own on/off switches. Names can be linked across apps by you, never automatically",
-    "Current status: what you are doing right now, with a preset and an end time. Replies may use it as a fact until it ends",
-    "Chat summaries: one short summary per chat, updated after each reply and outside its time budget. View, edit, clear or set how long they are kept",
-    "Corrections: from the live feed, write what you would have said. A few relevant ones become examples for the AI. Nothing is sent by them",
-    "Know when to stop: \"ok\", \"hmm\" and \"👍\" get no reply, without asking any AI. A message that asks something is still answered",
-    "Ask me: when a fact is missing, Sentry says it will check, asks you and sends your answer to that chat once",
-    "Intro messages: up to four greetings that take turns on a person's first message or after a quiet spell, without any AI",
-    "Every new feature has its own switch, and every new screen is in the settings search",
-    "Record retention, the backup file and Delete all now cover the new data. The database updates without losing anything",
-    "An hourly limit per chat is still there: new installs start with 10 replies an hour, older ones keep what they had"
+    "Ask me now covers meetings, plans and personal questions: Sentry sends a short line in the chat's language, tells you, and sends your answer once",
+    "A blocked promise or meeting is asked about instead of answered with a random fallback. A reply holding a code or account detail is never sent",
+    "While a question is waiting in a chat, the holding line is not repeated",
+    "Wider plan filter: \"yes I'll come tomorrow\", \"haan kal 5 baje aa raha hoon\", \"ok done, 6 pm works\", \"haan bhej dunga paise\", \"ok I'll send it tonight\", \"pakka, kal milte hain\" are all held back",
+    "Stop drafting when I reply (off by default), with the list of apps that cannot see your own messages",
+    "Settings grouped into You, Replies, AI, System and Advanced; nothing removed, rarely used options moved to Advanced",
+    "Replies tab shows the questions waiting for you, the live feed and four short links into the settings",
+    "Test suite runs in the release workflow, so a failing test stops a release",
+    "A single page at the app's own website: the orb, six lines in Sentry's voice, and nothing explained"
   ],
   "is_critical": false
 }

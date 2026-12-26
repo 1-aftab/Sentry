@@ -34,6 +34,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aesterisks.sentry.theme.Ink
 
+/**
+ * The spacing scale. Every page uses these three numbers and nothing else, so rows, cards and
+ * headings line up across the app.
+ */
+object Space {
+    /** Left and right of every page. */
+    val page = 16.dp
+    /** Between two blocks of content. */
+    val section = 22.dp
+    /** Between a label and the card under it. */
+    val gap = 10.dp
+}
+
 /** Flat content group — no card chrome; optional title renders as a section label. */
 @Composable
 fun JCard(
@@ -44,7 +57,7 @@ fun JCard(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.gap),
     ) {
         if (title != null) {
             Text(

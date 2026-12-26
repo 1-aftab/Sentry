@@ -3,7 +3,7 @@ package com.aesterisks.sentry.ui.screens
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import com.aesterisks.sentry.data.automation.FallbackRule
+import com.aesterisks.sentry.data.automation.ChatApps
 import com.aesterisks.sentry.data.automation.SentryAutoReplyManager
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.ui.nav.SentryNav
@@ -35,6 +35,7 @@ fun ReplyModeScreen() {
     val summaryOn by SentryPreferences.summaryEnabled.state.collectAsState()
     val correctionsOn by SentryPreferences.correctionsEnabled.state.collectAsState()
     val introOn by SentryPreferences.introEnabled.state.collectAsState()
+    val stopDrafting by SentryPreferences.stopDrafting.state.collectAsState()
 
     SubScreenScaffold(title = "AI replies", onBack = { SentryNav.back() }) {
         JCard {
@@ -49,6 +50,19 @@ fun ReplyModeScreen() {
             JDivider()
             PlainRow("Know when to stop", if (stop) "On" else "Off") { SentryNav.open(SubScreen.StopWords) }
             lastAi?.let { JHint("Last AI attempt: $it") }
+        }
+
+        JCard {
+            JSwitch(
+                title = "Stop drafting when I reply",
+                subtitle = "Cancel a reply that has not been sent yet once you write in that chat",
+                checked = stopDrafting,
+            ) { SentryPreferences.stopDrafting.set(it) }
+            JHint(
+                "Works in ${ChatApps.all.filter { it.showsOwnMessages }.joinToString(", ") { it.name }}, " +
+                    "which show your own messages. Not in " +
+                    "${ChatApps.cannotSeeOwnMessages().joinToString(", ")}, which never do.",
+            )
         }
 
         SectionLabel("WHAT SENTRY KNOWS")
@@ -76,16 +90,5 @@ fun ReplyModeScreen() {
             )
         }
 
-        SectionLabel("TIME BETWEEN FALLBACK REPLIES")
-        JCard {
-            SegmentedRow(FallbackRule.GAPS.map { "$it" to if (it == 0) "Off" else "$it min" }, "$gap") {
-                SentryPreferences.fallbackGapMins.set(it.toInt())
-            }
-            JHint(
-                if (gap == 0) "A fallback reply is sent every time, even several in a row to the same person."
-                else "Each chat gets at most one fallback reply in $gap minutes. Until then nothing is sent" +
-                    if (aiDraft) " and you get a notification." else ".",
-            )
-        }
     }
 }

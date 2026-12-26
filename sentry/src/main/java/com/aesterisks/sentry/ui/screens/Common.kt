@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -101,6 +102,18 @@ fun HourPicker(label: String, hour: Int, onChange: (Int) -> Unit) {
             )
         }
     }
+}
+
+/** "Everyone" or "Everyone except 3", for the People row. */
+fun peopleLabel(excluded: Int): String = if (excluded == 0) "Everyone" else "Everyone except $excluded"
+
+/** The quiet-hours window as one short line. */
+@Composable
+fun quietHoursLabel(): String {
+    val on by com.aesterisks.sentry.data.prefs.SentryPreferences.scheduleEnabled.state.collectAsState()
+    val start by com.aesterisks.sentry.data.prefs.SentryPreferences.scheduleStart.state.collectAsState()
+    val end by com.aesterisks.sentry.data.prefs.SentryPreferences.scheduleEnd.state.collectAsState()
+    return if (on) "%02d:00 to %02d:00".format(start, end) else "Off"
 }
 
 /** Best-effort OEM autostart screens; null when the brand has no known panel. */

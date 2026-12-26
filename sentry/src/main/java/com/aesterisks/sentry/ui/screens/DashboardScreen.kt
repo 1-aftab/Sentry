@@ -133,7 +133,7 @@ fun DashboardScreen() {
 
         Spacer(Modifier.height(18.dp))
         SectionLabel("STATUS")
-        PlainRow("Gemini API key", "Manage") { SentryNav.open(SubScreen.System) }
+        PlainRow("Gemini API key", "Manage") { SentryNav.open(SubScreen.GeminiKey) }
         JDivider()
         PlainRow(
             title = "Notification listener",

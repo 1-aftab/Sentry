@@ -82,13 +82,6 @@ fun ChatHistoryScreen() {
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 12.dp),
         ) {
-            item {
-                JSwitch(
-                    title = "Save chats",
-                    subtitle = "Off: new chats are forgotten when Sentry closes. Saved ones stay until you delete them.",
-                    checked = save,
-                ) { SentryPreferences.saveChats.set(it) }
-            }
             if (found.isEmpty()) {
                 item { JHint(if (saved.isEmpty()) "No saved chats." else "No chat matches “$query”.") }
             }

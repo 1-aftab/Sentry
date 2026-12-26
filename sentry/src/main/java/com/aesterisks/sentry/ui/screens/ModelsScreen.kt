@@ -30,13 +30,8 @@ import kotlinx.coroutines.launch
 /** Which Gemini models Sentry uses. */
 @Composable
 fun ModelsScreen() {
-    val voiceName by SentryPreferences.voiceVoiceName.state.collectAsState()
     SubScreenScaffold(title = "Models", onBack = { SentryNav.back() }) {
         ModelsCard()
-        SectionLabel("VOICE CALLS")
-        JCard {
-            JField("Voice name, e.g. Puck, Kore or Aoede", voiceName) { SentryPreferences.voiceVoiceName.set(it.take(40)) }
-        }
     }
 }
 

@@ -1,0 +1,451 @@
+#!/usr/bin/env python3
+"""1.9.0 -> 2.0.0 on a real emulator: update over the old app, keep the records and the settings,
+then use the new reply rules and the new settings pages."""
+import json, os, re, shutil, sqlite3, subprocess, sys, time
+
+P = "com.aesterisks.sentry"
+DB = "/data/data/%s/databases/sentry_activity.db" % P
+XML = "/data/data/%s/shared_prefs/sentry_prefs.xml" % P
+fails = []
+checks = 0
+
+
+def sh(cmd):
+    return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout
+
+
+DEVICE_COMMANDS = {"install", "uninstall", "push", "pull", "exec-out", "logcat", "devices", "wait-for-device",
+                   "shell", "root", "unroot", "reboot", "emu", "forward", "kill-server", "start-server", "sideload"}
+
+
+def adb(*args):
+    """Runs a command on the phone, or an adb command like install when it is one of those.
+    Every call survives a dropped connection: an emulator that comes back is not a failure."""
+    cmd = " ".join(args)
+    if cmd.split(" ")[0] not in DEVICE_COMMANDS:
+        cmd = "shell " + cmd
+    cmd = "adb " + cmd
+    for _ in range(4):
+        out = sh(cmd + " 2>&1")
+        if "error: device" not in out and "device offline" not in out and "no devices" not in out:
+            return out
+        sh("adb wait-for-device")
+        time.sleep(5)
+    print("adb lost the device:", cmd, flush=True)
+    return ""
+
+
+def check(name, ok, info=""):
+    global checks
+    checks += 1
+    print(("PASS " if ok else "FAIL ") + name, "" if ok else info, flush=True)
+    if not ok:
+        fails.append(name)
+
+
+def wait(fn, secs=60):
+    end = time.time() + secs
+    while time.time() < end:
+        try:
+            if fn():
+                return True
+        except Exception:
+            pass
+        time.sleep(2)
+    return False
+
+
+# ---------------------------------------------------------------- the database
+
+def db(query):
+    last = ""
+    for _ in range(6):
+        sh("adb exec-out run-as %s cat databases/sentry_activity.db > /tmp/d.db 2>/dev/null" % P)
+        sh("adb exec-out run-as %s cat databases/sentry_activity.db-wal > /tmp/d.db-wal 2>/dev/null" % P)
+        try:
+            con = sqlite3.connect("/tmp/d.db")
+            rows = con.execute(query).fetchall()
+            con.close()
+            return rows
+        except sqlite3.Error as e:
+            time.sleep(2)
+            last = str(e)
+    print("db retry", last, flush=True)
+    return []
+
+
+def count(q):
+    r = db(q)
+    return r[0][0] if r and r[0] else -1
+
+
+# ---------------------------------------------------------------- the screen
+
+def dump_xml():
+    """The screen as Android describes it. Retried: a dump taken mid-layout comes back empty."""
+    for _ in range(3):
+        adb("shell uiautomator dump --compressed /sdcard/u.xml")
+        x = adb("shell cat /sdcard/u.xml")
+        if 'text="' in x:
+            return x
+        time.sleep(1)
+    return ""
+
+
+def visible():
+    return re.findall(r'text="([^"]+)"', dump_xml())
+
+
+def bounds(text, scroll=False):
+    for _ in range(12 if scroll else 5):
+        x = dump_xml()
+        m = re.search(r'(?:text|content-desc)="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(text), x)
+        if m:
+            return tuple(map(int, m.groups()))
+        if scroll:
+            adb("input swipe 540 1400 540 700 300")
+        time.sleep(1)
+    return None
+
+
+def tap(text, scroll=False):
+    b = bounds(text, scroll)
+    if b is None:
+        check("tap " + text, False, visible())
+        return False
+    adb("input tap %d %d" % ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2))
+    time.sleep(1.2)
+    return True
+
+
+def tap_below(text, dy=90, scroll=False):
+    b = bounds(text, scroll)
+    if b is None:
+        check("tap below " + text, False, visible())
+        return False
+    adb("input tap %d %d" % ((b[0] + b[2]) // 2, b[3] + dy))
+    time.sleep(1)
+    return True
+
+
+def back():
+    adb("input keyevent 4")
+    time.sleep(1)
+
+
+def wake():
+    adb("shell input keyevent KEYCODE_WAKEUP")
+    adb("shell wm dismiss-keyguard")
+    time.sleep(1)
+
+
+def tabs_on_screen():
+    shown = " ".join(visible())
+    return "Chat" in shown and "Stats" in shown
+
+
+def home():
+    """Brings Sentry back to the front, out of any page, with its bottom tabs showing."""
+    wake()
+    for i in range(12):
+        if tabs_on_screen():
+            return True
+        if not alive():
+            start()
+            time.sleep(2)
+            continue
+        if i % 2 == 0:
+            adb("input keyevent 111")  # closes the keyboard first, or back only hides it
+        adb("input keyevent 4")
+        time.sleep(1.5)
+    shot("e2e/not-in-front")
+    print("not in front:", focused(), "|", visible()[:12], flush=True)
+    return False
+
+
+def to_replies():
+    """A cold start always lands on the first tab, so the Replies tab is one tap away."""
+    adb("shell am force-stop %s" % P)
+    time.sleep(1)
+    if not start():
+        return False
+    adb("shell cmd notification allow_listener %s/%s.data.automation.SentryNotificationListener" % (P, P))
+    tap("Replies")
+    time.sleep(1)
+    return "Settings" in visible()
+
+
+def events(n=6):
+    return db("select type, reason, sender from events order by ts desc limit %d" % n)
+
+
+def engine_log():
+    return adb("logcat -d -s SentryAutoReply | tail -20")
+
+
+def shot(name):
+    sh("adb exec-out screencap -p > %s.png; convert %s.png -resize 540x -quality 60 %s.jpg; rm %s.png" % (name, name, name, name))
+
+
+def focused():
+    """What Android says is in front. pidof is restricted on Android 15, this is not."""
+    return adb("shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'")
+
+
+def alive():
+    return "aesterisks" in focused()
+
+
+def app_ui():
+    shown = " ".join(visible())
+    return "Replies" in shown or "Chat" in shown
+
+
+def start():
+    out = adb("shell am start -W -n %s/.MainActivity" % P)
+    time.sleep(6)
+    ok = wait(app_ui, 25)
+    if not ok:
+        print("the app did not show its screen:", out.strip(), flush=True)
+        print("focus:", focused(), flush=True)
+        print("logcat:", adb("logcat -d -t 200 | grep -iE 'aesterisk|AndroidRuntime|FATAL'")[-1500:], flush=True)
+    return ok
+
+
+def prefs_seed(values):
+    """Writes the settings the test needs before the app is ever opened, with run-as so the file
+    belongs to the app and is a valid SharedPreferences file."""
+    lines = []
+    for k, (t, v) in values.items():
+        if t == "boolean":
+            lines.append('    <boolean name="%s" value="%s" />' % (k, v))
+        elif t == "int":
+            lines.append('    <int name="%s" value="%s" />' % (k, v))
+        elif t == "long":
+            lines.append('    <long name="%s" value="%s" />' % (k, v))
+        else:
+            lines.append('    <string name="%s">%s</string>' % (k, v))
+    xml = ("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n" +
+           "\n".join(lines) + "\n</map>\n")
+    open("/tmp/prefs.xml", "w", encoding="utf-8").write(xml)
+    adb("push /tmp/prefs.xml /data/local/tmp/prefs.xml")
+    adb("shell run-as %s mkdir -p shared_prefs" % P)
+    adb("shell run-as %s cp /data/local/tmp/prefs.xml shared_prefs/sentry_prefs.xml" % P)
+    out = adb("shell run-as %s cat shared_prefs/sentry_prefs.xml" % P)
+    print("seeded settings:", out.strip().replace("\n", " ")[:300], flush=True)
+    if "hourly_limit" not in out:
+        print("run-as diagnostics:", adb("shell run-as %s ls -l shared_prefs" % P), flush=True)
+    return "hourly_limit" in out
+
+
+def pref(name):
+    """Reads a setting whether SharedPreferences stored it as an attribute or as text."""
+    x = adb("shell run-as %s cat shared_prefs/sentry_prefs.xml" % P)
+    m = re.search(r'name="%s"[^>]*?(?:value="([^"]*)"|>([^<]*)<)' % name, x)
+    if not m:
+        return ""
+    return m.group(1) if m.group(1) is not None else m.group(2)
+
+
+def told(text):
+    return text in adb("shell dumpsys notification --noredact")
+
+
+def send(chat, text, i, own=""):
+    """One notification from the fake chat app, which pretends to be WhatsApp."""
+    def q(v):
+        # The quotes must survive the host shell so the phone's shell keeps the spaces.
+        return "\"'%s'\"" % v.replace('"', "")
+
+    adb(
+        "shell am broadcast -a fake.cmd -n com.whatsapp/fake.Cmd --es chat %s --es sender %s "
+        "--es text %s --es own %s --ei id %d" % (q(chat), q(chat), q(text), q(own), i)
+    )
+
+
+def sent():
+    """What the fake chat app received through its reply button. Stored encrypted in Sentry's
+    own records, so the app that pretends to be WhatsApp is the witness."""
+    out = adb("shell run-as com.whatsapp cat files/replies.txt").strip().splitlines()
+    return [x for x in out if not x.startswith("cat:")]
+
+
+def sent_count():
+    return len(sent())
+
+
+# ---------------------------------------------------------------- the run
+
+sh("adb wait-for-device")
+
+
+def shell_works():
+    return adb("shell echo ok").strip() == "ok"
+
+
+wait(shell_works, 240)
+print("adb:", sh("which adb; adb version 2>&1 | head -2").strip().replace("\n", " | "), flush=True)
+print("device:", sh("adb devices -l").strip().replace("\n", " | "), flush=True)
+print("shell echo:", repr(adb("shell echo ok")), flush=True)
+print("boot flag:", repr(adb("shell getprop sys.boot_completed")), flush=True)
+print("props:", adb("shell getprop | head -20").strip().replace("\n", " | ")[:600], flush=True)
+wait(lambda: adb("shell getprop sys.boot_completed").strip() == "1", 240)
+print("android:", adb("shell getprop ro.build.version.release").strip(), flush=True)
+adb("shell settings put global window_animation_scale 0")
+adb("shell settings put global transition_animation_scale 0")
+adb("shell settings put global animator_duration_scale 0")
+adb("shell svc power stayon true")
+adb("shell settings put system screen_off_timeout 2147483647")
+adb("shell locksettings set-disabled true")
+adb("shell wm dismiss-keyguard")
+
+print("installing 1.9.0", flush=True)
+install = adb("install -r old.apk").strip()
+print(install.splitlines()[-1] if install else "no output", flush=True)
+check("1.9.0 installs", "Success" in install, install)
+print("installing the fake chat app", flush=True)
+install_wa = adb("install -r wa.apk").strip()
+print(install_wa.splitlines()[-1] if install_wa else "no output", flush=True)
+check("the fake chat app installs", "Success" in install_wa, install_wa)
+adb("shell pm grant com.whatsapp android.permission.POST_NOTIFICATIONS")
+
+print("run-as:", adb("shell run-as %s id" % P).strip(), flush=True)
+prefs_seed({
+    "auto_reply_enabled": ("boolean", "true"),
+    "owner_name": ("string", "Aftab"),
+    "hourly_limit": ("int", "7"),
+    "ask_me_line": ("string", "one moment, checking"),
+    "live_api_key": ("string", "test-key"),
+    "ask_me_enabled": ("boolean", "true"),
+    "settings_version": ("int", "2"),
+    "enabled_at": ("long", "1"),
+    "ignore_before": ("long", "1"),
+})
+started_old = start()
+adb("shell cmd notification allow_listener %s/%s.data.automation.SentryNotificationListener" % (P, P))
+time.sleep(3)
+check("the app created its database", wait(lambda: count("select count(*) from sqlite_master") > 0, 60),
+      adb("shell run-as %s ls -l databases" % P))
+print(adb("shell pm list packages | grep aesterisk"), flush=True)
+print(adb("shell dumpsys package %s | grep -E 'versionName|versionCode'" % P), flush=True)
+check("1.9.0 is on the phone", "1.9.0" in adb("shell dumpsys package %s | grep versionName" % P),
+      adb("shell pm list packages | grep aesterisk"))
+check("1.9.0 starts", started_old, focused())
+check("the settings were seeded", pref("hourly_limit") == "7", pref("hourly_limit"))
+
+send("Rahul", "hi", 1)
+answered = wait(lambda: count("select count(*) from chat_messages where fromMe=1") > 0, 90)
+check("1.9.0 answers a message", answered, visible())
+before_events = count("select count(*) from events")
+before_messages = count("select count(*) from chat_messages")
+check("1.9.0 keeps records", before_messages > 0, (before_events, before_messages))
+print("before the update", before_events, before_messages, flush=True)
+shot("e2e/old")
+
+# ---- the update itself
+print("installing 2.0.0 over it", flush=True)
+out = sh("adb install -r new.apk | tail -2")
+print(out, flush=True)
+check("the new version installs over the old one", "Success" in out, out)
+started_new = start()
+version = adb("shell dumpsys package %s | grep versionName" % P)
+code = adb("shell dumpsys package %s | grep versionCode" % P)
+check("the phone runs 2.0.0", "2.0.0" in version, version)
+check("it is version code 14", "versionCode=14" in code, code)
+check("the new version starts", started_new, focused())
+check("the records of 1.9.0 are kept", count("select count(*) from events") >= before_events,
+      (before_events, count("select count(*) from events")))
+check("the chat memory is kept", count("select count(*) from chat_messages") >= before_messages,
+      (before_messages, count("select count(*) from chat_messages")))
+check("the database is still version 4", db("pragma user_version") == [(4,)], db("pragma user_version"))
+
+check("the hourly limit was kept", pref("hourly_limit") == "7", pref("hourly_limit"))
+check("the owner name was kept", pref("owner_name") == "Aftab", pref("owner_name"))
+check("the holding line was kept", pref("ask_me_line") == "one moment, checking", pref("ask_me_line"))
+check("drafting does not stop by default", pref("stop_drafting") in ("", "false"), pref("stop_drafting"))
+
+# ---- a plan is asked about, in the language of the chat
+send("Amit", "kal milte hain?", 2)
+time.sleep(2)
+print("the fake chat was asked:", adb("shell run-as com.whatsapp cat files/received.txt").strip(), flush=True)
+check("the whole message reaches the phone",
+      "milte hain" in adb("shell run-as com.whatsapp cat files/received.txt"), sent())
+asked = wait(lambda: count("select count(*) from open_questions where answered=0") >= 1, 90)
+asked_ai = ""
+try:
+    asked_ai = open("asked.txt", encoding="utf-8").read()
+except Exception:
+    pass
+check("the AI was told about the plan", "milte hain" in asked_ai, asked_ai[-400:])
+check("a plan goes to the owner", asked, (db("select * from open_questions"), events(), engine_log()))
+out = "\n".join(sent())
+check("the holding line is the Hinglish one", "confirm karke batata hoon" in out, sent())
+check("the AI's promise was not sent", "pakka, kal 6 baje" not in out, sent())
+shot("e2e/asked")
+
+# ---- a second plan while the first is waiting: no repeated holding line
+before_lines = sent_count()
+send("Amit", "aur kal 7 baje milte hain?", 3)
+time.sleep(25)
+check("the holding line is not repeated", sent_count() == before_lines, (before_lines, sent()))
+check("the live feed says why", wait(lambda: count(
+    "select count(*) from events where reason='Waiting for your answer in this chat'") >= 1, 30),
+    db("select reason from events order by ts desc limit 5"))
+
+# ---- the answer goes out once, from the Replies tab
+home()
+shot("e2e/tabs")
+tap("Replies")
+opened = tap("Waiting for you")
+check("the Replies tab shows the waiting question", opened and "WAITING FOR YOU" in " ".join(visible()), visible())
+tap_below("Your answer", scroll=True)
+adb("input text 'haan%s6%sbaje'")
+time.sleep(1)
+adb("input keyevent 111")
+send_ok = tap("Send to Amit", scroll=True)
+time.sleep(3)
+check("the answer is sent once", wait(lambda: count("select count(*) from open_questions where answered=1") == 1, 30),
+      db("select * from open_questions"))
+answers = [x for x in sent() if "haan 6 baje" in x]
+check("the answer reached the chat once", len(answers) == 1, sent())
+shot("e2e/answered")
+
+# ---- the five settings groups
+def open_hub():
+    for _ in range(3):
+        if bounds("SETTINGS") is not None:
+            return True
+        to_replies()
+        tap("Settings")
+        time.sleep(1)
+    return False
+
+
+open_hub()
+shot("e2e/settings-hub")
+groups = [g for g in ("You", "Replies", "AI", "System", "Advanced") if bounds(g, scroll=True) is not None]
+check("the settings have five groups", len(groups) == 5, (groups, visible()))
+adb("input swipe 540 800 540 1500 300")
+time.sleep(1)
+open_hub()
+tap("You", scroll=True)
+found = [x for x in ("Me", "Example replies", "Current status", "Corrections") if bounds(x, scroll=True)]
+check("You holds me, examples, status and corrections", len(found) == 4, (found, visible()))
+back()
+open_hub()
+tap("Advanced", scroll=True)
+check("Advanced holds the rare options",
+      bounds("VOICE CALLS", scroll=True) is not None and bounds("INSTAGRAM", scroll=True) is not None, visible())
+back()
+open_hub()
+tap("System", scroll=True)
+found = [x for x in ("Permissions", "Alerts", "Report and records", "Backup", "About") if bounds(x, scroll=True)]
+check("System holds permissions, alerts, records, backup and about", len(found) == 5, (found, visible()))
+shot("e2e/settings")
+
+log = adb("logcat -d -t 400")
+check("nothing crashed", "FATAL EXCEPTION" not in log, log[-1500:])
+print("device at the end:", sh("adb devices").strip().replace("\n", " | "), flush=True)
+check("the app is still running", alive(), focused())
+print("\nFAILED: %s" % fails if fails else "\nALL PASSED (%d checks)" % checks, flush=True)
+sys.exit(1 if fails else 0)
