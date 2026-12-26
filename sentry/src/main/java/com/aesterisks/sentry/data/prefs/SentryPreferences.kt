@@ -226,6 +226,13 @@ object SentryPreferences {
     /** Short acknowledgements need no reply. Checked on the phone. */
     val stopWordsEnabled = pref("stop_words_enabled", true)
     val stopWords = pref("stop_words", StopWords.DEFAULT_TEXT)
+
+    /** The owner's own plan filter: a drafted reply that promises a meeting, a time or money is stopped. */
+    val planFilter = pref("plan_filter", true)
+    /** Built-in plan phrases the owner switched off, one per line, exactly as the app words them. */
+    val planFilterOff = pref("plan_filter_off", "")
+    /** The owner's own plan phrases, one per line. */
+    val planFilterPhrases = pref("plan_filter_phrases", "")
     /** What the owner would have said, offered to the AI for the same person. */
     val correctionsEnabled = pref("corrections_enabled", true)
     /** One short summary of each chat, updated after a reply. Uses extra AI requests. */
@@ -234,14 +241,6 @@ object SentryPreferences {
     /** When a fact is missing, Sentry asks the owner instead of asking the person back. */
     val askMeEnabled = pref("ask_me_enabled", true)
     val askMeLine = pref("ask_me_line", "let me check and tell you")
-    /** The same line in the chat's own language. Empty falls back to a built-in line. */
-    val askMeLineHinglish = pref("ask_me_line_hinglish", "ek min, confirm karke batata hoon")
-    val askMeLineHindi = pref("ask_me_line_hindi", "एक मिनट, कन्फर्म करके बताता हूँ")
-    /**
-     * Drop a draft that has not been sent yet when the owner writes in that chat first.
-     * Off by default. Only apps that show the owner's own messages can be watched.
-     */
-    val stopDrafting = pref("stop_drafting", false)
 
     // ---- VIP (bypass cooldown)
     val vipContacts = pref("vip_contacts", "")

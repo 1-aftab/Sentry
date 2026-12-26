@@ -12,6 +12,9 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<!-- The sky: small dim stars, drifting. Behind everything, and it never takes a tap. -->
+<canvas id="stars" aria-hidden="true"></canvas>
+
 <main id="stage">
   <canvas id="orb" aria-hidden="true"></canvas>
 
@@ -21,26 +24,19 @@
   <button id="begin" type="button">tap to begin</button>
 
   <nav id="links" aria-label="where to find him">
-    <a id="ig" href="#" rel="me noopener">instagram</a>
     <a id="gh" href="https://github.com/1-aftab" rel="me noopener">github</a>
   </nav>
 
   <button id="again" type="button">once more</button>
 </main>
 
+<button id="mute" type="button" aria-pressed="true" aria-label="typing sound">sound on</button>
+
 <script src="three.min.js"></script>
 <script src="orb.js"></script>
 <script>
 (function () {
   "use strict";
-
-  /* Change this one line to your Instagram handle, or paste a full URL. */
-  var INSTAGRAM = "instagram.com/YOUR_HANDLE";
-
-  var ig = document.getElementById("ig");
-  ig.href = INSTAGRAM.indexOf("http") === 0 ? INSTAGRAM : "https://" + INSTAGRAM;
-  ig.textContent = INSTAGRAM.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "").split("/")[1] ||
-    "instagram";
 
   var LINES = [
     { text: "hey, I'm Sentry. nice to see you here.", mood: "wave" },
@@ -57,7 +53,199 @@
   var again = document.getElementById("again");
   var links = document.getElementById("links");
   var canvas = document.getElementById("orb");
+  var mute = document.getElementById("mute");
 
+  /* ---------------------------------------------------------------- the typing sound
+     A soft key click for every letter, made with Web Audio: no files, nothing to download.
+     It only starts on the tap that starts the page, because browsers require that. */
+  var Sound = (function () {
+    var KEY = "sentry-sound";
+    var ctx = null, buffer = null, on = true, last = -1;
+
+    try { on = window.localStorage.getItem(KEY) !== "off"; } catch (e) { /* no storage, no problem */ }
+    if (reduced) on = false;
+
+    function context() {
+      if (ctx) return ctx;
+      var C = window.AudioContext || window.webkitAudioContext;
+      if (!C) return null;
+      try { ctx = new C(); } catch (e) { ctx = null; return null; }
+      try {
+        var len = Math.floor(ctx.sampleRate * 0.02);
+        buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+        var data = buffer.getChannelData(0);
+        for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+      } catch (e) { buffer = null; }
+      return ctx;
+    }
+
+    function click(space) {
+      if (!on || reduced || space) return;
+      var c = context();
+      if (!c || !buffer) return;
+      if (c.state === "suspended") { try { c.resume(); } catch (e) { return; } }
+      var now = c.currentTime;
+      if (last >= 0 && now - last < 0.024) return; /* a skip never fires a burst */
+      last = now;
+      try {
+        var src = c.createBufferSource();
+        src.buffer = buffer;
+        src.playbackRate.value = 0.9 + Math.random() * 0.25;
+        var band = c.createBiquadFilter();
+        band.type = "bandpass";
+        band.frequency.value = 1700 + Math.random() * 900;
+        band.Q.value = 1.1;
+        var gain = c.createGain();
+        gain.gain.value = 0.5;
+        src.connect(band); band.connect(gain); gain.connect(c.destination);
+        src.start(now);
+        src.stop(now + 0.03);
+      } catch (e) { /* silent, the words still come */ }
+    }
+
+    function paint() {
+      if (!mute) return;
+      mute.textContent = on ? "sound on" : "sound off";
+      mute.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+
+    function set(value) {
+      on = !!value;
+      try { window.localStorage.setItem(KEY, on ? "on" : "off"); } catch (e) { /* ignored */ }
+      paint();
+    }
+
+    /* Called from the tap that starts the page, so the browser lets it play. */
+    function wake() {
+      var c = context();
+      if (c && c.state === "suspended") { try { c.resume(); } catch (e) { /* ignored */ } }
+    }
+
+    return { click: click, set: set, on: function () { return on; }, paint: paint, wake: wake };
+  })();
+
+  if (mute) {
+    if (reduced) {
+      mute.hidden = true;
+    } else {
+      mute.addEventListener("click", function (e) {
+        e.stopPropagation();
+        Sound.set(!Sound.on());
+        if (Sound.on()) Sound.click(false);
+      });
+      mute.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+    }
+    Sound.paint();
+  }
+
+  /* ---------------------------------------------------------------- the stars
+     Small, dim and slow, so the background is not flat black and the words stay easy to read. */
+  var Stars = (function () {
+    var cv = document.getElementById("stars");
+    if (!cv || !cv.getContext) return null;
+    var cx;
+    try { cx = cv.getContext("2d"); } catch (e) { cx = null; }
+    if (!cx) { cv.style.display = "none"; return null; }
+
+    var list = [], raf = 0, running = false, still = false;
+    var w = 0, h = 0;
+
+    function size() {
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+      cv.style.width = w + "px";
+      cv.style.height = h + "px";
+      cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function build() {
+      var count = w < 700 ? 64 : 150;
+      list = [];
+      for (var i = 0; i < count; i++) {
+        list.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: 0.25 + Math.random() * 0.85,
+          vx: (Math.random() - 0.5) * 0.07,
+          vy: (Math.random() - 0.5) * 0.07,
+          a: 0.1 + Math.random() * 0.3,
+          tw: Math.random() < 0.2 ? 0.6 + Math.random() * 1.6 : 0,
+          ph: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function draw(t) {
+      cx.clearRect(0, 0, w, h);
+      for (var i = 0; i < list.length; i++) {
+        var s = list[i];
+        var a = s.tw ? s.a * (0.55 + 0.45 * Math.sin(t / 1000 * s.tw + s.ph)) : s.a;
+        cx.beginPath();
+        cx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        cx.fillStyle = "rgba(224,224,238," + a.toFixed(3) + ")";
+        cx.fill();
+      }
+    }
+
+    function tick(t) {
+      if (!running) return;
+      for (var i = 0; i < list.length; i++) {
+        var s = list[i];
+        s.x += s.vx;
+        s.y += s.vy;
+        if (s.x < 0) s.x += w; else if (s.x > w) s.x -= w;
+        if (s.y < 0) s.y += h; else if (s.y > h) s.y -= h;
+      }
+      draw(t);
+      raf = window.requestAnimationFrame(tick);
+    }
+
+    function start(isStill) {
+      still = !!isStill;
+      size();
+      build();
+      if (still) { draw(0); return; }
+      running = true;
+      raf = window.requestAnimationFrame(tick);
+    }
+
+    function pause() {
+      running = false;
+      window.cancelAnimationFrame(raf);
+    }
+
+    function resume() {
+      if (still || running) return;
+      running = true;
+      raf = window.requestAnimationFrame(tick);
+    }
+
+    function resize() {
+      size();
+      build();
+      if (!running) draw(0);
+    }
+
+    return { start: start, pause: pause, resume: resume, resize: resize };
+  })();
+
+  try {
+    if (Stars) Stars.start(reduced);
+  } catch (e) { /* no sky, still a page */ }
+
+  if (Stars) {
+    window.addEventListener("resize", function () { try { Stars.resize(); } catch (e) {} });
+    document.addEventListener("visibilitychange", function () {
+      try {
+        if (document.hidden) Stars.pause(); else Stars.resume();
+      } catch (e) {}
+    });
+  }
+
+  /* ---------------------------------------------------------------- the orb */
   var orb = null;
   try {
     orb = window.SentryOrb.mount(canvas, { reducedMotion: reduced });
@@ -84,9 +272,11 @@
     var n = 0;
     caption.textContent = "";
     (function step() {
+      var ch = line.text.charAt(n);
       caption.textContent = line.text.slice(0, ++n);
+      Sound.click(ch === " ");
       if (n < line.text.length) {
-        timer = setTimeout(step, line.text.charAt(n - 1) === "," ? 150 : 38);
+        timer = setTimeout(step, ch === "," ? 150 : 38);
       } else {
         typing = false;
         timer = setTimeout(next, 1500);
@@ -128,13 +318,16 @@
     }
   }
 
+  function begun() {
+    document.body.classList.add("begun");
+    Sound.wake();
+    if (orb) orb.ripple();
+    start();
+  }
+
   begin.addEventListener("click", function (e) {
     e.stopPropagation();
-    if (!document.body.classList.contains("begun")) {
-      document.body.classList.add("begun");
-      if (orb) { orb.ripple(); }
-      start();
-    }
+    if (!document.body.classList.contains("begun")) begun();
   });
 
   again.addEventListener("click", function (e) {
@@ -148,11 +341,9 @@
   });
 
   document.addEventListener("pointerdown", function (e) {
-    if (e.target === again || e.target === begin) return;
+    if (e.target === again || e.target === begin || e.target === mute) return;
     if (!document.body.classList.contains("begun")) {
-      document.body.classList.add("begun");
-      if (orb) orb.ripple();
-      start();
+      begun();
       return;
     }
     if (orb) orb.ripple();
@@ -173,8 +364,7 @@
     if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") {
       e.preventDefault();
       if (!document.body.classList.contains("begun")) {
-        document.body.classList.add("begun");
-        start();
+        begun();
       } else if (!done) skip();
     }
   });

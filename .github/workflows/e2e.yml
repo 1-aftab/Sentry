@@ -1,11 +1,13 @@
 name: Upgrade test on an emulator
 
 # Proves on a real Android phone, not on a laptop, that:
-#   * 2.0.0 installs over 1.9.0 and keeps the records, the chat memory and the settings,
-#   * a plan still goes to the owner with one holding line in the chat's language,
-#   * the AI's promise is never sent, and a second plan while one is waiting sends no second line,
-#   * the answer typed in the Replies tab goes out once,
-#   * the settings have the five groups and each one holds its rows.
+#   * 2.0.0 installs over 1.9.0 and 2.0.1 installs over 2.0.0, keeping the records, the chat memory
+#     and the settings both times,
+#   * the plan filter stops a drafted plan, sends one holding line and asks the owner,
+#   * no second holding line goes out while a question is waiting, and the answer is sent once,
+#   * with the filter off the same draft is sent, and with Ask me off nothing is sent but the owner
+#     is told,
+#   * the Replies tab reaches the plan filter, and the settings keep their five groups.
 #
 # Run it by hand from the Actions tab. It installs a fake chat app that posts real notifications as
 # WhatsApp and a stand-in Gemini on the host, so nothing real is contacted. The log is uploaded as
@@ -14,7 +16,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   e2e:
@@ -30,7 +32,7 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Build 2.0.0 and the fake chat app
+      - name: Build 2.0.1 and the fake chat app
         run: |
           # Point the app at the stand-in Gemini on the host, allow plain HTTP, and give the debug
           # build the release package name so it really does install over 1.9.0.
@@ -44,9 +46,16 @@ jobs:
           cp sentry/build/outputs/apk/debug/*.apk e2e/new.apk
           cp e2e/fakechat/build/outputs/apk/wa/debug/*.apk e2e/wa.apk
 
-      - name: Build 1.9.0 to update from
+      - name: Build 1.9.0 and 2.0.0 to update from
         run: |
           git worktree add ../old 63308d66bd50fe77e267704facdb263046da5a05
+          git worktree add ../mid d0804d37d9212f0c1cc299bf9b34930d6e7396a1
+          ( cd ../mid
+            sed -i 's#https://generativelanguage.googleapis.com#http://10.0.2.2:8080#' sentry/src/main/java/com/aesterisks/sentry/data/gemini/GeminiApi.kt
+            sed -i 's#android:allowBackup="true"#android:allowBackup="true" android:usesCleartextTraffic="true"#' sentry/src/main/AndroidManifest.xml
+            sed -i '/applicationIdSuffix/d' sentry/build.gradle.kts
+            ./gradlew :sentry:assembleDebug --no-daemon --no-configuration-cache --console=plain
+            cp sentry/build/outputs/apk/debug/*.apk "$GITHUB_WORKSPACE/e2e/mid.apk" )
           cd ../old
           sed -i 's#https://generativelanguage.googleapis.com#http://10.0.2.2:8080#' sentry/src/main/java/com/aesterisks/sentry/data/gemini/GeminiApi.kt
           sed -i 's#android:allowBackup="true"#android:allowBackup="true" android:usesCleartextTraffic="true"#' sentry/src/main/AndroidManifest.xml
@@ -61,7 +70,7 @@ jobs:
           sudo apt-get install -y imagemagick >/dev/null
           pkill java || true; sleep 2
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift \
-            "$ANDROID_HOME/ndk" ../old sentry/build e2e/fakechat/build
+            "$ANDROID_HOME/ndk" ../old ../mid sentry/build e2e/fakechat/build
 
       - uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -72,6 +81,12 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           script: bash e2e/go.sh
+
+      - name: Put the log on the branch and in the output
+        if: always()
+        run: |
+          $GITHUB_WORKSPACE/e2e/keep.sh || true
+          cat e2e/last-run.txt || true
 
       - name: Keep the log and the screenshots
         if: always()

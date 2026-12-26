@@ -74,6 +74,7 @@ import com.aesterisks.sentry.ui.screens.LiveFeedScreen
 import com.aesterisks.sentry.ui.screens.MeScreen
 import com.aesterisks.sentry.ui.screens.ModelsScreen
 import com.aesterisks.sentry.ui.screens.PeopleScreen
+import com.aesterisks.sentry.ui.screens.PlanFilterScreen
 import com.aesterisks.sentry.ui.screens.ProviderScreen
 import com.aesterisks.sentry.ui.screens.ProvidersScreen
 import com.aesterisks.sentry.ui.screens.ReplyModeScreen
@@ -229,6 +230,7 @@ private fun SubScreenContent(sub: SubScreen) {
         SubScreen.Summaries -> SummariesScreen()
         SubScreen.Corrections -> CorrectionsScreen()
         SubScreen.AskMe -> AskMeScreen()
+        SubScreen.PlanFilter -> PlanFilterScreen()
         SubScreen.FlaggedSentences -> FlaggedSentencesScreen()
         SubScreen.ActivityHistory -> ActivityHistoryScreen()
         SubScreen.ActivitySettings -> ActivitySettingsScreen()

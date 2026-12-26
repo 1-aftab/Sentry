@@ -3,7 +3,6 @@ package com.aesterisks.sentry.ui.screens
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import com.aesterisks.sentry.data.automation.ChatApps
 import com.aesterisks.sentry.data.automation.SentryAutoReplyManager
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.ui.nav.SentryNav
@@ -35,7 +34,7 @@ fun ReplyModeScreen() {
     val summaryOn by SentryPreferences.summaryEnabled.state.collectAsState()
     val correctionsOn by SentryPreferences.correctionsEnabled.state.collectAsState()
     val introOn by SentryPreferences.introEnabled.state.collectAsState()
-    val stopDrafting by SentryPreferences.stopDrafting.state.collectAsState()
+    val planFilter by SentryPreferences.planFilter.state.collectAsState()
 
     SubScreenScaffold(title = "AI replies", onBack = { SentryNav.back() }) {
         JCard {
@@ -49,20 +48,9 @@ fun ReplyModeScreen() {
             PlainRow("Ask me when a fact is missing", if (askMe) "On" else "Off") { SentryNav.open(SubScreen.AskMe) }
             JDivider()
             PlainRow("Know when to stop", if (stop) "On" else "Off") { SentryNav.open(SubScreen.StopWords) }
+            JDivider()
+            PlainRow("Plan filter", if (planFilter) "On" else "Off") { SentryNav.open(SubScreen.PlanFilter) }
             lastAi?.let { JHint("Last AI attempt: $it") }
-        }
-
-        JCard {
-            JSwitch(
-                title = "Stop drafting when I reply",
-                subtitle = "Cancel a reply that has not been sent yet once you write in that chat",
-                checked = stopDrafting,
-            ) { SentryPreferences.stopDrafting.set(it) }
-            JHint(
-                "Works in ${ChatApps.all.filter { it.showsOwnMessages }.joinToString(", ") { it.name }}, " +
-                    "which show your own messages. Not in " +
-                    "${ChatApps.cannotSeeOwnMessages().joinToString(", ")}, which never do.",
-            )
         }
 
         SectionLabel("WHAT SENTRY KNOWS")

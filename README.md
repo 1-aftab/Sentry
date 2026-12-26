@@ -22,13 +22,13 @@
 Sentry reads incoming message notifications and answers them for you through the notification's own quick-reply button. It needs no root and no accessibility access. It also includes an AI chat and a live voice call.
 
 - **Auto-reply** for WhatsApp and WhatsApp Business. Telegram, Instagram, Messenger, Snapchat and Discord can be switched on. Each app has its own page with tone, groups and cooldown.
-- **Stops drafting when you reply** (off by default): the moment you write in a chat, a reply that has not gone out yet is dropped.
+- **Plan filter.** The AI's drafted reply is checked on the phone. If it promises a meeting, a time or money — "pakka, kal milte hain", "ok done, 6 pm works", "haan bhej dunga paise" — it is not sent. Seven phrases come with it, each can be switched off, and you can add, change and remove your own.
 - **Replies in your style.** Write a profile of up to 3,500 characters about yourself, add up to 20 example messages with your replies, and set tone, length, emoji use, humour and language.
 - **Backup AI providers.** Add Groq, OpenRouter or any other service with an OpenAI-compatible API. They answer when Gemini is slow, has no quota left or fails.
 - **Person profiles.** A note, a nickname, their own tone and language, their own status and their own switches for each person, with names linked across apps by you.
 - **Current status** such as "in class till evening", with a preset and an end time. Replies may use it as a fact until it ends.
 - **Chat summaries** and **corrections.** Each chat keeps a short summary of what was said, and what you would have said instead becomes an example for next time.
-- **Asks you when a fact is missing** instead of asking the other person back, and sends your answer to that chat once. Plans, meetings and promises go to you the same way, in the chat's language.
+- **Asks you when a fact is missing** instead of asking the other person back, and sends your answer to that chat once. A reply the plan filter stopped comes to you the same way, and the holding line is never repeated while a question is waiting.
 - **Judges what a message means,** not single words. Ordinary messages get a reply, sensitive or serious private questions get your own deflection line, and emergencies notify you at once.
 - **Flagged sentences.** Write an example sentence and choose what happens when a message means the same.
 - **You choose who gets replies:** everyone, except the people and groups on your exclude list.

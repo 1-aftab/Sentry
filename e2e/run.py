@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""1.9.0 -> 2.0.0 on a real emulator: update over the old app, keep the records and the settings,
-then use the new reply rules and the new settings pages."""
+"""1.9.0 -> 2.0.0 -> 2.0.1 on a real emulator: two updates in a row, nothing lost, and then the
+plan filter, which is the only new reply rule in 2.0.1."""
 import json, os, re, shutil, sqlite3, subprocess, sys, time
 
 P = "com.aesterisks.sentry"
@@ -238,6 +238,35 @@ def prefs_seed(values):
     return "hourly_limit" in out
 
 
+def set_pref(name, kind, value):
+    """Changes one setting in place, so the rest of the file the app wrote stays as it is."""
+    x = adb("shell run-as %s cat shared_prefs/sentry_prefs.xml" % P)
+    if kind == "boolean":
+        entry = '<boolean name="%s" value="%s" />' % (name, value)
+        pattern = r'<boolean name="%s"[^/]*/>' % name
+    elif kind == "int":
+        entry = '<int name="%s" value="%s" />' % (name, value)
+        pattern = r'<int name="%s"[^/]*/>' % name
+    else:
+        entry = '<string name="%s">%s</string>' % (name, value)
+        pattern = r'<string name="%s">[^<]*</string>' % name
+    if re.search(pattern, x):
+        x = re.sub(pattern, entry, x, count=1)
+    else:
+        x = x.replace("</map>", "    %s\n</map>" % entry)
+    open("/tmp/prefs.xml", "w", encoding="utf-8").write(x)
+    adb("push /tmp/prefs.xml /data/local/tmp/prefs.xml")
+    adb("shell run-as %s cp /data/local/tmp/prefs.xml shared_prefs/sentry_prefs.xml" % P)
+    time.sleep(1)
+    return pref(name)
+
+
+def restart():
+    adb("shell am force-stop %s" % P)
+    time.sleep(2)
+    return start()
+
+
 def pref(name):
     """Reads a setting whether SharedPreferences stored it as an attribute or as text."""
     x = adb("shell run-as %s cat shared_prefs/sentry_prefs.xml" % P)
@@ -342,73 +371,140 @@ check("1.9.0 keeps records", before_messages > 0, (before_events, before_message
 print("before the update", before_events, before_messages, flush=True)
 shot("e2e/old")
 
-# ---- the update itself
+# ---- the first update: 2.0.0 over 1.9.0
 print("installing 2.0.0 over it", flush=True)
-out = sh("adb install -r new.apk | tail -2")
+out = sh("adb install -r mid.apk | tail -2")
 print(out, flush=True)
-check("the new version installs over the old one", "Success" in out, out)
-started_new = start()
+check("2.0.0 installs over 1.9.0", "Success" in out, out)
+started_mid = start()
 version = adb("shell dumpsys package %s | grep versionName" % P)
 code = adb("shell dumpsys package %s | grep versionCode" % P)
 check("the phone runs 2.0.0", "2.0.0" in version, version)
 check("it is version code 14", "versionCode=14" in code, code)
-check("the new version starts", started_new, focused())
-check("the records of 1.9.0 are kept", count("select count(*) from events") >= before_events,
-      (before_events, count("select count(*) from events")))
-check("the chat memory is kept", count("select count(*) from chat_messages") >= before_messages,
+check("2.0.0 starts", started_mid, focused())
+mid_events = count("select count(*) from events")
+mid_messages = count("select count(*) from chat_messages")
+check("2.0.0 keeps the records of 1.9.0", mid_messages >= before_messages, (before_messages, mid_messages))
+check("2.0.0 keeps the database at version 4", db("pragma user_version") == [(4,)], db("pragma user_version"))
+check("2.0.0 keeps the hourly limit", pref("hourly_limit") == "7", pref("hourly_limit"))
+check("2.0.0 keeps the owner name", pref("owner_name") == "Aftab", pref("owner_name"))
+check("2.0.0 keeps the holding line", pref("ask_me_line") == "one moment, checking", pref("ask_me_line"))
+shot("e2e/mid")
+
+# ---- the second update: 2.0.1 over 2.0.0
+print("installing 2.0.1 over it", flush=True)
+out = sh("adb install -r new.apk | tail -2")
+print(out, flush=True)
+check("2.0.1 installs over 2.0.0", "Success" in out, out)
+started_new = start()
+version = adb("shell dumpsys package %s | grep versionName" % P)
+code = adb("shell dumpsys package %s | grep versionCode" % P)
+print("package:", version.strip(), code.strip(), flush=True)
+check("the phone runs 2.0.1", "2.0.1" in version, version)
+check("it is version code 15", "versionCode=15" in code, code)
+check("2.0.1 starts", started_new, focused())
+check("the records survive both updates", count("select count(*) from chat_messages") >= before_messages,
       (before_messages, count("select count(*) from chat_messages")))
 check("the database is still version 4", db("pragma user_version") == [(4,)], db("pragma user_version"))
-
 check("the hourly limit was kept", pref("hourly_limit") == "7", pref("hourly_limit"))
 check("the owner name was kept", pref("owner_name") == "Aftab", pref("owner_name"))
 check("the holding line was kept", pref("ask_me_line") == "one moment, checking", pref("ask_me_line"))
-check("drafting does not stop by default", pref("stop_drafting") in ("", "false"), pref("stop_drafting"))
+check("the plan filter is on to start with", pref("plan_filter") in ("", "true"), pref("plan_filter"))
 
-# ---- a plan is asked about, in the language of the chat
+# ---- the plan filter, on: a drafted plan is never sent, Ask me answers instead
+print("the plan filter, on", flush=True)
+lines_before = sent_count()
 send("Amit", "kal milte hain?", 2)
 time.sleep(2)
-print("the fake chat was asked:", adb("shell run-as com.whatsapp cat files/received.txt").strip(), flush=True)
-check("the whole message reaches the phone",
-      "milte hain" in adb("shell run-as com.whatsapp cat files/received.txt"), sent())
 asked = wait(lambda: count("select count(*) from open_questions where answered=0") >= 1, 90)
-asked_ai = ""
-try:
-    asked_ai = open("asked.txt", encoding="utf-8").read()
-except Exception:
-    pass
-check("the AI was told about the plan", "milte hain" in asked_ai, asked_ai[-400:])
-check("a plan goes to the owner", asked, (db("select * from open_questions"), events(), engine_log()))
 out = "\n".join(sent())
-check("the holding line is the Hinglish one", "confirm karke batata hoon" in out, sent())
-check("the AI's promise was not sent", "pakka, kal 6 baje" not in out, sent())
-shot("e2e/asked")
+check("the plan filter stopped the drafted reply", "yes I'll come tomorrow" not in out, sent())
+check("the chat got the holding line", "one moment, checking" in out, sent())
+check("the question reached the owner", asked, (db("select * from open_questions"), events(), engine_log()))
+check("the records name the plan filter", wait(lambda: count(
+    "select count(*) from events where type='asked_owner' and reason like '%plan filter%'") >= 1, 30),
+    db("select type, reason from events order by ts desc limit 5"))
+shot("e2e/filtered")
 
-# ---- a second plan while the first is waiting: no repeated holding line
+# ---- a second plan while the first is waiting: no second holding line
 before_lines = sent_count()
 send("Amit", "aur kal 7 baje milte hain?", 3)
 time.sleep(25)
 check("the holding line is not repeated", sent_count() == before_lines, (before_lines, sent()))
-check("the live feed says why", wait(lambda: count(
-    "select count(*) from events where reason='Waiting for your answer in this chat'") >= 1, 30),
-    db("select reason from events order by ts desc limit 5"))
+check("the chat is marked as waiting", wait(lambda: count(
+    "select count(*) from events where reason like '%Already waiting%'") >= 1, 30),
+    db("select type, reason from events order by ts desc limit 5"))
 
 # ---- the answer goes out once, from the Replies tab
 home()
 shot("e2e/tabs")
 tap("Replies")
-opened = tap("Waiting for you")
+opened = tap("Waiting for you", scroll=True)
 check("the Replies tab shows the waiting question", opened and "WAITING FOR YOU" in " ".join(visible()), visible())
 tap_below("Your answer", scroll=True)
 adb("input text 'haan%s6%sbaje'")
 time.sleep(1)
 adb("input keyevent 111")
-send_ok = tap("Send to Amit", scroll=True)
+tap("Send to Amit", scroll=True)
 time.sleep(3)
-check("the answer is sent once", wait(lambda: count("select count(*) from open_questions where answered=1") == 1, 30),
+check("the answer is sent once",
+      wait(lambda: count("select count(*) from open_questions where answered=1") == 1, 30),
       db("select * from open_questions"))
 answers = [x for x in sent() if "haan 6 baje" in x]
 check("the answer reached the chat once", len(answers) == 1, sent())
 shot("e2e/answered")
+
+# ---- the plan filter screen itself
+home()
+tap("Replies")
+tap("AI replies", scroll=True)
+time.sleep(1)
+check("the AI replies page has the plan filter", bounds("Plan filter", scroll=True) is not None, visible())
+check("nothing about stop drafting is left", "Stop drafting" not in " ".join(visible()), visible())
+back()
+tap("Settings")
+time.sleep(1)
+tap("Replies", scroll=True)
+time.sleep(1)
+opened = tap("Plan filter", scroll=True)
+seen = " ".join(visible())
+check("the plan filter screen opens", opened and "Stop replies that promise a plan" in seen, visible())
+check("the built-in phrases are listed", "pakka, kal milte hain" in seen and "haan bhej dunga paise" in seen, visible())
+check("my own phrases can be added", "Add a phrase" in " ".join(visible()) or
+      bounds("Add a phrase", scroll=True) is not None, visible())
+back()
+back()
+
+# ---- the plan filter, off: the same draft is sent
+print("the plan filter, off", flush=True)
+set_pref("plan_filter", "boolean", "false")
+check("the plan filter can be switched off", pref("plan_filter") == "false", pref("plan_filter"))
+restart()
+lines_before = sent_count()
+send("Vikram", "kal milte hain?", 4)
+sent_off = wait(lambda: sent_count() > lines_before, 90)
+check("with the filter off the drafted reply is sent", sent_off and
+      any("yes I'll come tomorrow" in x for x in sent()), sent())
+
+# ---- the plan filter, on but Ask me off: nothing is sent, the owner is told
+print("the plan filter with Ask me off", flush=True)
+set_pref("plan_filter", "boolean", "true")
+set_pref("ask_me_enabled", "boolean", "false")
+check("Ask me can be switched off", pref("ask_me_enabled") == "false", pref("ask_me_enabled"))
+restart()
+lines_before = sent_count()
+questions_before = count("select count(*) from open_questions")
+send("Neha", "kal milte hain?", 5)
+told_off = wait(lambda: count(
+    "select count(*) from events where type='send_failed' and reason like '%plan filter%'") >= 1, 90)
+check("with Ask me off nothing is sent", sent_count() == lines_before, sent())
+check("with Ask me off the owner is told", told_off,
+      db("select type, reason from events order by ts desc limit 5"))
+check("with Ask me off no question is opened", count("select count(*) from open_questions") == questions_before,
+      db("select * from open_questions"))
+shot("e2e/askme-off")
+set_pref("ask_me_enabled", "boolean", "true")
+restart()
 
 # ---- the five settings groups
 def open_hub():

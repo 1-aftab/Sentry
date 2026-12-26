@@ -50,6 +50,7 @@ sealed interface SubScreen {
     data object Summaries : SubScreen
     data object Corrections : SubScreen
     data object AskMe : SubScreen
+    data object PlanFilter : SubScreen
     data object Schedule : SubScreen
     data object FlaggedSentences : SubScreen
 
@@ -69,6 +70,7 @@ private val REPLY_SCREENS = setOf(
     SubScreen.Schedule,
     SubScreen.FlaggedSentences,
     SubScreen.AskMe,
+    SubScreen.PlanFilter,
 )
 
 /** Screens that open beside the Replies list on wide layouts. */
