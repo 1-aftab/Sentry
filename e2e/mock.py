@@ -20,9 +20,9 @@ def decide(body):
         pass
     low = text.lower()
     if "milte hain" in low or "milenge" in low:
-        # A plan: the only honest answer needs the owner's own schedule, so he is asked.
-        return {"action": "reply", "reason": "a plan for later", "reply": "haan pakka, kal 6 baje milte hain",
-                "needs": "when he is free tomorrow"}
+        # A plan. 1.9.0's own checks do not catch this wording, so only the plan filter can stop it.
+        return {"action": "reply", "reason": "a plan for later", "reply": "yes I'll come tomorrow",
+                "needs": ""}
     return {"action": "reply", "reason": "a short friendly answer", "reply": "theek hai, baad mein baat karte hain", "needs": ""}
 
 

@@ -27,8 +27,6 @@ import kotlinx.coroutines.launch
 fun AskMeScreen() {
     val on by SentryPreferences.askMeEnabled.state.collectAsState()
     val line by SentryPreferences.askMeLine.state.collectAsState()
-    val hinglish by SentryPreferences.askMeLineHinglish.state.collectAsState()
-    val hindi by SentryPreferences.askMeLineHindi.state.collectAsState()
     val scope = rememberCoroutineScope()
     val rows by remember { ActivityLog.dao.watchQuestions() }.collectAsState(emptyList())
     var messages by remember { mutableStateOf(mapOf<Long, String>()) }
@@ -41,13 +39,8 @@ fun AskMeScreen() {
                 subtitle = "Instead of asking the person back, Sentry tells them it will check",
                 checked = on,
             ) { SentryPreferences.askMeEnabled.set(it) }
-            JField("Line sent to them (English)", line) { SentryPreferences.askMeLine.set(it.take(AskMe.MAX_LINE)) }
-            JField("Line in Hinglish", hinglish) { SentryPreferences.askMeLineHinglish.set(it.take(AskMe.MAX_LINE)) }
-            JField("Line in Hindi", hindi) { SentryPreferences.askMeLineHindi.set(it.take(AskMe.MAX_LINE)) }
-            JHint(
-                "Sentry picks the line that matches the language of the message. " +
-                    "You get one notification per question. Write the answer below and tap Send: it goes to that chat once.",
-            )
+            JField("Line sent to them", line) { SentryPreferences.askMeLine.set(it.take(AskMe.MAX_LINE)) }
+            JHint("You get one notification per question. Write the answer below and tap Send: it goes to that chat once.")
         }
         if (on) {
             SectionLabel("WAITING FOR YOU — ${rows.size}")

@@ -46,13 +46,14 @@ private val PAGES = listOf(
     Page("Replies", "replies auto reply settings group", SubScreen.SettingsReplies),
     Page("Apps", "groups mention handle @ username tone cooldown gap", SubScreen.Apps),
     Page("People", "exclude contacts vip notes who gets replies nickname tone language link names", SubScreen.People),
-    Page("AI replies", "fallback template without ai time gap minutes stop drafting", SubScreen.ReplyMode),
+    Page("AI replies", "fallback template without ai time gap minutes", SubScreen.ReplyMode),
     Page("Intro messages", "intro greeting hello first message assistant", SubScreen.Intros),
     Page("Know when to stop", "ok hmm stop words acknowledgement ignore short", SubScreen.StopWords),
     Page("Quiet hours and limit", "schedule night pause time hourly limit slider bot loop", SubScreen.Schedule),
     Page("Flagged sentences", "safety sensitive deflect alert emergency otp code password", SubScreen.FlaggedSentences),
     Page("Chat summaries", "summary memory topics questions asked context retention", SubScreen.Summaries),
     Page("Ask me", "missing fact ask me check question answer notify holding line", SubScreen.AskMe),
+    Page("Plan filter", "plan meeting time promise money paise phrases block drafted reply", SubScreen.PlanFilter),
 
     Page("AI", "ai gemini providers models settings group", SubScreen.SettingsAi),
     Page("Gemini key", "gemini api key ai studio paste", SubScreen.GeminiKey),
@@ -135,6 +136,7 @@ fun SettingsRepliesScreen() = GroupPage(
         "Flagged sentences" to { SentryNav.open(SubScreen.FlaggedSentences) },
         "Chat summaries" to { SentryNav.open(SubScreen.Summaries) },
         "Ask me" to { SentryNav.open(SubScreen.AskMe) },
+        "Plan filter" to { SentryNav.open(SubScreen.PlanFilter) },
     ),
 )
 

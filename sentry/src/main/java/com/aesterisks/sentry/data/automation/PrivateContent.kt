@@ -67,92 +67,30 @@ object PrivateContent {
     // ---------------------------------------------------------------- replies
 
     private const val NOT = """(?<!nahi )(?<!nhi )(?<!won't )(?<!can't )(?<!not )"""
-
-    /** A day or a clock time: the part that turns "I'll come" into a plan. */
-    private const val WHEN = """(?:\d{1,2}(?::\d{2})? ?(?:am|pm|baje|o'?clock)|today|tonight|tomorrow|tomorow|tommorow|""" +
-        """kal|aaj|evening|morning|afternoon|weekend|later|soon|in \d+ ?(?:minutes?|mins?|hours?))"""
-
     private val PROMISE = Regex(
-        """\bi promise\b|\bpromise (?:karta|karti|hai)\b|\bvaada (?:karta|karti|hai|raha)\b|\bpakka (?:aa|kar|bhej|de|la)\w*|""" +
-            // "ok I'll send it tonight"
-            """\b(?:i'?ll|i will|we'?ll|we will)\s+(?:send|share|give|bring|call|pay|transfer|book|order|do)\s+""" +
-            """(?:it|that|them|you|this)\b.{0,25}\b$WHEN\b""",
+        """\bi promise\b|\bpromise (?:karta|karti|hai)\b|\bvaada (?:karta|karti|hai|raha)\b|\bpakka (?:aa|kar|bhej|de|la)\w*""",
         RegexOption.IGNORE_CASE,
     )
     private val MONEY = Regex(
         """\b(?:i'?ll|i will|i can|let me) (?:pay|transfer|lend|send (?:you )?(?:the |some )?(?:money|cash|payment|rs|₹|\d))|""" +
             """\b(?:paise|paisa|rupaye|rupees|money|payment|udhaa?r)\b.{0,20}$NOT\b(?:bhej|transfer|de|kar) ?(?:dunga|dungi|deta hoon|deti hoon|raha hoon|rahi hoon|diya|diye)\b|""" +
-            // "haan bhej dunga paise" says it the other way round.
-            """$NOT\b(?:bhej|transfer|de|kar|pay) ?(?:dunga|dungi|deta hoon|deti hoon|diya|diye)\b.{0,20}\b(?:paise|paisa|rupaye|rupees|money|payment|udhaa?r|cash)\b|""" +
             """\bpay kar (?:dunga|dungi|deta|deti|diya)\b""",
         RegexOption.IGNORE_CASE,
     )
     private val MEETING = Regex(
-        // "yes I'll come tomorrow", "I'll be there at 5"
-        """\b(?:i'?ll|i will|we'?ll|we will) (?:be there|come|meet you|join you)\b|""" +
-            // "sure, see you tomorrow" — but "see you in the game" is not a plan
-            """\bsee you (?:at|on)\b|\bsee you (?:\d|today|tonight|tomorrow|tomorow|tommorow|kal|aaj|later|soon|in the (?:morning|evening|afternoon))\b|""" +
-            // "haan kal 5 baje aa raha hoon"
-            """$WHEN\b.{0,30}$NOT\b(?:aa|ja) ?(?:raha|rahi) hoon\b|""" +
-            """$NOT\b(?:aa|ja) ?(?:raha|rahi) hoon\b.{0,30}$WHEN\b|""" +
+        """\b(?:i'?ll|i will) (?:be there|come (?:at|by|over|to)|meet you|join you|see you (?:at|on))\b|""" +
             """$NOT\b(?:aa ?jaunga|aa ?jaungi|aaunga|aaungi|pahunch jaunga|pahunch jaungi)\b|""" +
-            // "pakka, kal milte hain" — on its own, "milte hain" is always a plan
-            """\b(?:milte hain|milenge|milte hai)\b|""" +
-            // "ok done, 6 pm works"
-            """\b\d{1,2} ?(?:baje|am|pm)\b.{0,20}\b(?:works|work for me|fine|ok(?:ay)?|done|pakka|sounds good|perfect|milte|milenge)\b|""" +
-            """\bdone\b.{0,15}\b\d{1,2}(?::\d{2})? ?(?:am|pm|baje)\b|""" +
-            """\bpakka\b.{0,25}$WHEN\b""",
+            """\bsee you at \d|\b(?:milte hain|milenge)\b.{0,20}\d|\d ?(?:baje|am|pm)\b.{0,15}\b(?:milte hain|milenge|done|pakka)\b""",
         RegexOption.IGNORE_CASE,
     )
-
-    /** Why a reply must not be sent, as a value the caller can route. */
-    enum class Risk { SECRET, MONEY, MEETING, PROMISE }
-
-    const val SAID_SECRET = "The AI's reply contained a code or account detail"
-    const val SAID_MONEY = "The AI's reply promised money"
-    const val SAID_MEETING = "The AI's reply confirmed a meeting"
-    const val SAID_PROMISE = "The AI's reply made a promise"
 
     /** Why a written reply must not be sent, or null. The AI is told all of this too, but it can be wrong. */
-    fun problemWithReply(reply: String): String? = when (riskOf(reply)) {
-        Risk.SECRET -> SAID_SECRET
-        Risk.MONEY -> SAID_MONEY
-        Risk.MEETING -> SAID_MEETING
-        Risk.PROMISE -> SAID_PROMISE
-        null -> null
-    }
-
-    /** What kind of promise or plan [reply] makes, or null when it can be sent. */
-    fun riskOf(reply: String): Risk? = when {
-        isSecret(reply) -> Risk.SECRET
-        MONEY.containsMatchIn(reply) -> Risk.MONEY
-        MEETING.containsMatchIn(reply) -> Risk.MEETING
-        PROMISE.containsMatchIn(reply) -> Risk.PROMISE
+    fun problemWithReply(reply: String): String? = when {
+        isSecret(reply) -> "The AI's reply contained a code or account detail"
+        MONEY.containsMatchIn(reply) -> "The AI's reply promised money"
+        MEETING.containsMatchIn(reply) -> "The AI's reply confirmed a meeting"
+        PROMISE.containsMatchIn(reply) -> "The AI's reply made a promise"
         else -> null
-    }
-
-    /** The risk behind the words of [problemWithReply], so a blocked reply can be answered differently. */
-    fun riskOfProblem(problem: String): Risk? = when (problem) {
-        SAID_SECRET -> Risk.SECRET
-        SAID_MONEY -> Risk.MONEY
-        SAID_MEETING -> Risk.MEETING
-        SAID_PROMISE -> Risk.PROMISE
-        else -> null
-    }
-
-    private val PLAN_ASK = Regex(
-        """\b(?:milte hain|milenge|milte hai|are you (?:coming|free)|you coming|free ho|free hai|aana hai|""" +
-            """aa rahe ho|aaoge|aayega|shall we meet|let'?s meet|meet up|kal mil|aaj mil)\b""",
-        RegexOption.IGNORE_CASE,
-    )
-
-    /**
-     * True when a message asks for a meeting or a plan. Only used when no AI could read the message,
-     * to ask the owner instead of sending a fallback line to someone waiting for an answer.
-     */
-    fun looksLikePlan(message: String?): Boolean {
-        val text = SentryAutoReplyHelper.sanitizeText(message)
-        return text.isNotEmpty() && PLAN_ASK.containsMatchIn(text)
     }
 
     // ---------------------------------------------------------------- emergencies without AI

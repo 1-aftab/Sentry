@@ -254,10 +254,7 @@ object SentryAutoReplyManager {
         chatByNotification[post.notificationKey] = chat
 
         val lastOwn = own.maxByOrNull { it.time }
-        lastOwn?.let {
-            rememberOwnMessage(chat, it)
-            dropDraftForOwnMessage(chat, it)
-        }
+        lastOwn?.let { rememberOwnMessage(chat, it) }
         if (post.catchUp && lastOwn != null) dropAnswered(chat, lastOwn.time)
 
         // Excluded people first: their messages are never stored, queued or used as context.
@@ -364,27 +361,6 @@ object SentryAutoReplyManager {
             } || now - chat.repliedAt < GROUP_THREAD_MS
             else -> true
         }
-
-    /**
-     * "Stop drafting when I reply": the owner's own message cancels a draft that has not gone out yet.
-     * Only apps whose notifications show the owner's messages can be watched, and Sentry's own reply
-     * coming back as a notification must never cancel anything.
-     */
-    private suspend fun dropDraftForOwnMessage(chat: Chat, own: RawMessage) {
-        if (!SentryPreferences.stopDrafting.value) return
-        if (!ChatApps.showsOwnMessages(chat.packageName)) return
-        if (chat.pending.isEmpty() || chat.job?.isActive != true) return
-        val text = SentryAutoReplyHelper.sanitizeText(own.text)
-        val echo = text.isEmpty() || text == chat.lastReply ||
-            System.currentTimeMillis() - chat.repliedAt < 10_000L
-        if (echo) return
-        chat.job?.cancel()
-        chat.job = null
-        val dropped = chat.pending.toList()
-        chat.pending.clear()
-        dropped.forEach { skip(chat, it, "You replied first") }
-        settle(dropped)
-    }
 
     /** Keeps what the owner wrote as context. It never stops Sentry: only the on/off switch does. */
     private suspend fun rememberOwnMessage(chat: Chat, own: RawMessage) {
@@ -795,6 +771,12 @@ object SentryAutoReplyManager {
      * later from the Ask me screen.
      */
     private suspend fun askOwner(chat: Chat, batch: List<Incoming>, plan: AskOwner) {
+        // One question at a time: a chat that is still waiting for an answer gets no second holding line.
+        if (AskMe.waiting(chat.key)) {
+            batch.forEach { remember(chat, it) }
+            batch.forEach { skip(chat, it, "Already waiting for your answer in this chat") }
+            return
+        }
         val last = batch.last()
         runCatching { ActivityLog.dao.markSending(batch.map { it.key }) }
         val sent = chat.handle?.let { send(it, plan.line) } == true ||
@@ -824,24 +806,6 @@ object SentryAutoReplyManager {
         )
         AttentionAlerts.question(chat.key, chat.packageName, senders(chat, batch), chat.app, plan.missing)
     }
-
-    /**
-     * The owner is asked instead of the person back. The holding line is in the chat's language, and
-     * a chat that is still waiting for an answer gets no second line.
-     */
-    private suspend fun askForOwner(
-        chat: Chat,
-        batch: List<Incoming>,
-        reason: String,
-        person: Person?,
-        missing: String = "",
-    ): Plan {
-        val lang = AskMe.languageOf(batch.joinToString(" ") { it.text }, person?.language.orEmpty())
-        val line = AskMe.nextLine(AskMe.waiting(chat.key), lang) ?: return Skip(WAITING_REASON)
-        return AskOwner(line, missing, reason)
-    }
-
-    private const val WAITING_REASON = "Waiting for your answer in this chat"
 
     /** The result of sending the owner's answer from the Ask me screen. */
     class AskResult(val ok: Boolean, val message: String)
@@ -894,10 +858,6 @@ object SentryAutoReplyManager {
             else -> null
         }
         if (noAi != null) {
-            // Without an AI, a meeting or a plan is still a question for the owner.
-            if (AskMe.enabled(person) && batch.any { PrivateContent.looksLikePlan(it.text) }) {
-                return askForOwner(chat, batch, "A plan needed an answer", person, "the plan they asked about")
-            }
             return when (fallbackStep(chat, batch, person)) {
                 FallbackRule.Step.SEND -> fallback(chat, noAi)
                 FallbackRule.Step.TELL_OWNER -> Skip("A fallback reply was sent a short while ago")
@@ -949,26 +909,28 @@ object SentryAutoReplyManager {
     }
 
     private suspend fun planFor(chat: Chat, batch: List<Incoming>, result: ReplyAi.Result, person: Person?): Plan {
-        val answer = result.answer
-        if (answer == null) {
-            // A promise, a meeting or money is a question for the owner, not for a fallback line.
-            // A reply that carries a code is simply never sent, and no line stands in for it either.
-            val blocked = PrivateContent.riskOfProblem(result.problem)
-            if (blocked != null && blocked != PrivateContent.Risk.SECRET && AskMe.enabled(person)) {
-                return askForOwner(chat, batch, result.problem, person)
-            }
-            return when (fallbackStep(chat, batch, person)) {
-                FallbackRule.Step.SEND -> fallback(chat, result.problem)
-                FallbackRule.Step.TELL_OWNER -> unsure("${result.problem}. A fallback reply was sent a short while ago")
-                FallbackRule.Step.TELL_OWNER_LOUDLY -> unsure(result.problem)
-            }
+        val answer = result.answer ?: return when (fallbackStep(chat, batch, person)) {
+            FallbackRule.Step.SEND -> fallback(chat, result.problem)
+            FallbackRule.Step.TELL_OWNER -> unsure("${result.problem}. A fallback reply was sent a short while ago")
+            FallbackRule.Step.TELL_OWNER_LOUDLY -> unsure(result.problem)
         }
         val decision = answer.decision
         setAiStatus("OK via ${answer.model}")
+        // The owner's own plan filter. A promised meeting, time or money is never sent by the AI.
+        if (decision.action == FlagAction.REPLY) {
+            val phrase = PlanFilter.blocks(decision.reply)
+            if (phrase != null) {
+                val reason = PlanFilter.reason(phrase)
+                return if (AskMe.enabled(person)) {
+                    AskOwner(AskMe.line(), AskMe.missing("the plan in \"$phrase\""), reason).also { it.ai = answer.model }
+                } else {
+                    unsure(reason).also { it.ai = answer.model }
+                }
+            }
+        }
         // A missing fact, only when the owner asked to be asked.
         if (decision.action == FlagAction.REPLY && decision.needs.isNotBlank() && AskMe.enabled(person)) {
-            return askForOwner(chat, batch, decision.reason, person, AskMe.missing(decision.needs))
-                .also { it.ai = answer.model }
+            return AskOwner(AskMe.line(), AskMe.missing(decision.needs), decision.reason).also { it.ai = answer.model }
         }
         return when (decision.action) {
             FlagAction.ALERT -> Alert(decision.reason.ifEmpty { "Needs you" })

@@ -41,10 +41,17 @@ three new ones were added. The order below is the order of the settings root.
 
 ## New in 2.0.0
 
-- **Stop drafting when I reply** (Replies → AI replies), off by default. Works in Instagram and
-  Messenger; the screen names the apps that never report your own messages.
-- **Holding lines** in English, Hinglish and Hindi (Replies → Ask me).
-- A person's own language still decides which line is used.
+- The five groups above, and the Replies tab with the questions waiting for you, the live feed and
+  four short links into the settings.
+
+## Changed in 2.0.1
+
+- **Plan filter** (Replies → Plan filter), on by default: the AI's drafted reply is stopped when it
+  promises a meeting, a time or money. Seven built-in phrases, each can be switched off, plus your
+  own phrases. A stopped reply goes to you through Ask me, and nothing is sent if Ask me is off.
+- **Removed again:** "Stop drafting when I reply" and the per-language holding lines. Replies behave
+  as they did in 1.9.0 apart from the plan filter, and Ask me sends the one line from
+  Replies → Ask me.
 
 ## Settings that did not change
 
