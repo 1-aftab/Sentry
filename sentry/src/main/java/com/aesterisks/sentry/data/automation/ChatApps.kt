@@ -11,6 +11,12 @@ class ChatApp(
     val parser: AppParser,
     val confirmed: Boolean = true,
     val risk: String = "Automated replies can break this app's rules, and it may restrict your account.",
+    /**
+     * True when its notifications also show what the owner wrote, which is what
+     * "stop drafting when I reply" needs to see. Apps that stay quiet about the owner's own
+     * messages can't be watched, so the switch does nothing for them.
+     */
+    val showsOwnMessages: Boolean = false,
 )
 
 object ChatApps {
@@ -26,8 +32,8 @@ object ChatApps {
         ChatApp(WHATSAPP, "WhatsApp", WhatsAppParser),
         ChatApp(WHATSAPP_BUSINESS, "WhatsApp Business", WhatsAppParser),
         ChatApp(TELEGRAM, "Telegram", TelegramParser),
-        ChatApp(INSTAGRAM, "Instagram", InstagramParser),
-        ChatApp(MESSENGER, "Messenger", MessengerParser, confirmed = false),
+        ChatApp(INSTAGRAM, "Instagram", InstagramParser, showsOwnMessages = true),
+        ChatApp(MESSENGER, "Messenger", MessengerParser, confirmed = false, showsOwnMessages = true),
         ChatApp(SNAPCHAT, "Snapchat", SnapchatParser, confirmed = false),
         ChatApp(
             DISCORD, "Discord", DiscordParser, confirmed = false,
@@ -36,4 +42,10 @@ object ChatApps {
     )
 
     fun find(pkg: String): ChatApp? = all.firstOrNull { it.pkg == pkg }
+
+    /** True when the owner's own messages can be seen in this app's notifications. */
+    fun showsOwnMessages(pkg: String): Boolean = find(pkg)?.showsOwnMessages == true
+
+    /** The apps where "stop drafting when I reply" cannot work, by name. */
+    fun cannotSeeOwnMessages(): List<String> = all.filterNot { it.showsOwnMessages }.map { it.name }
 }

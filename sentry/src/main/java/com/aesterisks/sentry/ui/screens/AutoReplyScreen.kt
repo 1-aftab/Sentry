@@ -42,7 +42,9 @@ import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.theme.Ink
 import com.aesterisks.sentry.ui.components.JDivider
 import com.aesterisks.sentry.ui.components.JHint
+import com.aesterisks.sentry.data.activity.ActivityLog
 import com.aesterisks.sentry.ui.components.PlainRow
+import com.aesterisks.sentry.ui.components.Space
 import com.aesterisks.sentry.ui.components.SectionLabel
 import com.aesterisks.sentry.ui.nav.SentryNav
 import com.aesterisks.sentry.ui.nav.SubScreen
@@ -57,6 +59,7 @@ fun AutoReplyScreen() {
     val appsRaw by SentryPreferences.appSettings.state.collectAsState()
     val excludedRaw by SentryPreferences.excludedContacts.state.collectAsState()
     val aiDraft by SentryPreferences.aiDraft.state.collectAsState()
+    val waiting by remember { ActivityLog.dao.watchQuestions() }.collectAsState(emptyList())
 
     val pm = remember(context) { context.getSystemService(Context.POWER_SERVICE) as PowerManager }
     var batteryOk by remember { mutableStateOf(pm.isIgnoringBatteryOptimizations(context.packageName)) }
@@ -83,7 +86,7 @@ fun AutoReplyScreen() {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = Space.page, vertical = 14.dp),
     ) {
         // header
         Row(
@@ -149,22 +152,25 @@ fun AutoReplyScreen() {
                 .padding(horizontal = 26.dp, vertical = 12.dp),
         )
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(Space.section))
         JDivider()
 
-        // plain setting rows
+        // Questions waiting for the owner come before anything else on this tab.
+        if (waiting.isNotEmpty()) {
+            PlainRow("Waiting for you", waiting.size.toString(), valueColor = Ink.accent) { SentryNav.open(SubScreen.AskMe) }
+            JDivider()
+        }
+
+        // the three rows that matter while replies are running
         PlainRow("Apps", if (appNames.isEmpty()) "None" else appNames.joinToString(", ")) { SentryNav.open(SubScreen.Apps) }
         JDivider()
         PlainRow("People", peopleLabel(SentryAutoReplyHelper.parseContacts(excludedRaw).size)) { SentryNav.open(SubScreen.People) }
-        JDivider()
-        PlainRow("Flagged sentences") { SentryNav.open(SubScreen.FlaggedSentences) }
-        JDivider()
-        PlainRow("Quiet hours and limit", quietHoursLabel()) { SentryNav.open(SubScreen.Schedule) }
         JDivider()
         PlainRow("AI replies", if (aiDraft) "On" else "Off") { SentryNav.open(SubScreen.ReplyMode) }
         JDivider()
 
         LivePreview()
+        SettingsLinks()
 
         Spacer(Modifier.height(8.dp))
     }
@@ -185,6 +191,20 @@ private fun SetupCard(title: String, text: String, color: Color) {
         ApprovalButton("Open permissions") { SentryNav.open(SubScreen.SystemAuth) }
     }
     Spacer(Modifier.height(18.dp))
+}
+
+/** Four short ways into the settings, without the hub in between. */
+@Composable
+private fun SettingsLinks() {
+    Spacer(Modifier.height(Space.section))
+    SectionLabel("SETTINGS")
+    PlainRow("You") { SentryNav.open(SubScreen.SettingsYou) }
+    JDivider()
+    PlainRow("Replies") { SentryNav.open(SubScreen.SettingsReplies) }
+    JDivider()
+    PlainRow("AI") { SentryNav.open(SubScreen.SettingsAi) }
+    JDivider()
+    PlainRow("System") { SentryNav.open(SubScreen.SettingsSystem) }
 }
 
 /** The latest messages and what Sentry did with them. */

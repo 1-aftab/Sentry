@@ -234,6 +234,14 @@ object SentryPreferences {
     /** When a fact is missing, Sentry asks the owner instead of asking the person back. */
     val askMeEnabled = pref("ask_me_enabled", true)
     val askMeLine = pref("ask_me_line", "let me check and tell you")
+    /** The same line in the chat's own language. Empty falls back to a built-in line. */
+    val askMeLineHinglish = pref("ask_me_line_hinglish", "ek min, confirm karke batata hoon")
+    val askMeLineHindi = pref("ask_me_line_hindi", "एक मिनट, कन्फर्म करके बताता हूँ")
+    /**
+     * Drop a draft that has not been sent yet when the owner writes in that chat first.
+     * Off by default. Only apps that show the owner's own messages can be watched.
+     */
+    val stopDrafting = pref("stop_drafting", false)
 
     // ---- VIP (bypass cooldown)
     val vipContacts = pref("vip_contacts", "")

@@ -10,52 +10,36 @@ import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.data.service.ProblemAlerts
 import com.aesterisks.sentry.ui.components.JCard
 import com.aesterisks.sentry.ui.components.JDivider
-import com.aesterisks.sentry.ui.components.JField
 import com.aesterisks.sentry.ui.components.JHint
 import com.aesterisks.sentry.ui.components.JSwitch
 import com.aesterisks.sentry.ui.components.PlainRow
 import com.aesterisks.sentry.ui.components.RowCard
-import com.aesterisks.sentry.ui.components.SectionLabel
 import com.aesterisks.sentry.ui.components.SubScreenScaffold
 import com.aesterisks.sentry.ui.nav.SentryNav
-import com.aesterisks.sentry.ui.nav.SubScreen
 
-/** Gemini, permissions, notifications and data. */
+/** Which notifications Sentry may show, and where their sounds are set. */
 @Composable
-fun SystemScreen() {
+fun AlertsScreen() {
     val context = LocalContext.current
-    val apiKey by SentryPreferences.liveApiKey.state.collectAsState()
     val alerts by SentryPreferences.problemAlerts.state.collectAsState()
 
-    SubScreenScaffold(title = "System", onBack = { SentryNav.back() }) {
-        SectionLabel("GEMINI")
-        JCard {
-            JField("Gemini API key (AI Studio)", apiKey, secret = true) { SentryPreferences.liveApiKey.set(it.trim()) }
-            JHint("Used for replies, chat and voice calls.")
-        }
-        RowCard {
-            PlainRow("Models") { SentryNav.open(SubScreen.Models) }
-            JDivider()
-            PlainRow("Backup providers") { SentryNav.open(SubScreen.Providers) }
-        }
-
-        SectionLabel("NOTIFICATIONS")
+    SubScreenScaffold(title = "Alerts", onBack = { SentryNav.back() }) {
         JCard {
             JSwitch(
                 title = "Problem alerts",
-                subtitle = "When a message could not be answered, Sentry can't see your messages, or the AI stops working. " +
-                    "Emergencies always notify you",
+                subtitle = "When a message could not be answered, Sentry can't see your messages, " +
+                    "or the AI stops working. Emergencies always notify you",
                 checked = alerts,
             ) {
                 SentryPreferences.problemAlerts.set(it)
                 if (!it) ProblemAlerts.clearAll()
             }
+            JHint(
+                "Three kinds of alerts: urgent messages (loud), messages Sentry could not answer, " +
+                    "and questions waiting for you.",
+            )
         }
-
-        SectionLabel("THIS PHONE")
         RowCard {
-            PlainRow("Permissions") { SentryNav.open(SubScreen.SystemAuth) }
-            JDivider()
             PlainRow("Notification sounds") {
                 runCatching {
                     context.startActivity(
@@ -66,11 +50,7 @@ fun SystemScreen() {
                 }
             }
             JDivider()
-            PlainRow("Backup") { SentryNav.open(SubScreen.DataBackup) }
-            JDivider()
-            PlainRow("Report, quota and records") { SentryNav.open(SubScreen.ActivitySettings) }
-            JDivider()
-            PlainRow("About") { SentryNav.open(SubScreen.About) }
+            PlainRow("Ask me") { SentryNav.open(com.aesterisks.sentry.ui.nav.SubScreen.AskMe) }
         }
     }
 }

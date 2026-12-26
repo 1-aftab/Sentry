@@ -77,11 +77,16 @@ import com.aesterisks.sentry.ui.screens.PeopleScreen
 import com.aesterisks.sentry.ui.screens.ProviderScreen
 import com.aesterisks.sentry.ui.screens.ProvidersScreen
 import com.aesterisks.sentry.ui.screens.ReplyModeScreen
-import com.aesterisks.sentry.ui.screens.RulesScreen
+import com.aesterisks.sentry.ui.screens.AlertsScreen
+import com.aesterisks.sentry.ui.screens.GeminiKeyScreen
+import com.aesterisks.sentry.ui.screens.SettingsAdvancedScreen
+import com.aesterisks.sentry.ui.screens.SettingsAiScreen
+import com.aesterisks.sentry.ui.screens.SettingsRepliesScreen
+import com.aesterisks.sentry.ui.screens.SettingsSystemScreen
+import com.aesterisks.sentry.ui.screens.SettingsYouScreen
 import com.aesterisks.sentry.ui.screens.ScheduleScreen
 import com.aesterisks.sentry.ui.screens.SettingsHubScreen
 import com.aesterisks.sentry.ui.screens.SystemAuthScreen
-import com.aesterisks.sentry.ui.screens.SystemScreen
 import com.aesterisks.sentry.ui.screens.VoiceScreen
 
 class MainActivity : ComponentActivity() {
@@ -110,7 +115,7 @@ class MainActivity : ComponentActivity() {
         }
         when (intent.getStringExtra(ProblemAlerts.EXTRA_SCREEN)) {
             ProblemAlerts.SCREEN_PERMISSIONS -> SentryNav.openFresh(SubScreen.SystemAuth)
-            ProblemAlerts.SCREEN_AI -> SentryNav.openFresh(SubScreen.System)
+            ProblemAlerts.SCREEN_AI -> SentryNav.openFresh(SubScreen.GeminiKey)
             AttentionAlerts.SCREEN_ASK -> SentryNav.openFresh(SubScreen.AskMe)
         }
     }
@@ -195,10 +200,15 @@ private fun SubScreenContent(sub: SubScreen) {
     when (sub) {
         SubScreen.None -> Unit
         SubScreen.SettingsHub -> SettingsHubScreen()
+        SubScreen.SettingsYou -> SettingsYouScreen()
+        SubScreen.SettingsReplies -> SettingsRepliesScreen()
+        SubScreen.SettingsAi -> SettingsAiScreen()
+        SubScreen.SettingsSystem -> SettingsSystemScreen()
+        SubScreen.SettingsAdvanced -> SettingsAdvancedScreen()
         SubScreen.Me -> MeScreen()
         SubScreen.Examples -> ExamplesScreen()
-        SubScreen.Rules -> RulesScreen()
-        SubScreen.System -> SystemScreen()
+        SubScreen.GeminiKey -> GeminiKeyScreen()
+        SubScreen.Alerts -> AlertsScreen()
         SubScreen.Models -> ModelsScreen()
         SubScreen.Providers -> ProvidersScreen()
         is SubScreen.Provider -> ProviderScreen(sub.id)

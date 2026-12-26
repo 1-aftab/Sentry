@@ -83,21 +83,21 @@ fun SubScreenScaffold(
         }
         val body: @Composable ColumnScope.() -> Unit = {
             content()
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(Space.section))
         }
         if (scrollable) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = Space.page, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(Space.gap),
                 content = body,
             )
         } else {
             Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = Space.page, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(Space.gap),
                 content = body,
             )
         }

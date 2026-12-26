@@ -22,12 +22,13 @@
 Sentry reads incoming message notifications and answers them for you through the notification's own quick-reply button. It needs no root and no accessibility access. It also includes an AI chat and a live voice call.
 
 - **Auto-reply** for WhatsApp and WhatsApp Business. Telegram, Instagram, Messenger, Snapchat and Discord can be switched on. Each app has its own page with tone, groups and cooldown.
+- **Stops drafting when you reply** (off by default): the moment you write in a chat, a reply that has not gone out yet is dropped.
 - **Replies in your style.** Write a profile of up to 3,500 characters about yourself, add up to 20 example messages with your replies, and set tone, length, emoji use, humour and language.
 - **Backup AI providers.** Add Groq, OpenRouter or any other service with an OpenAI-compatible API. They answer when Gemini is slow, has no quota left or fails.
 - **Person profiles.** A note, a nickname, their own tone and language, their own status and their own switches for each person, with names linked across apps by you.
 - **Current status** such as "in class till evening", with a preset and an end time. Replies may use it as a fact until it ends.
 - **Chat summaries** and **corrections.** Each chat keeps a short summary of what was said, and what you would have said instead becomes an example for next time.
-- **Asks you when a fact is missing** instead of asking the other person back, and sends your answer to that chat once.
+- **Asks you when a fact is missing** instead of asking the other person back, and sends your answer to that chat once. Plans, meetings and promises go to you the same way, in the chat's language.
 - **Judges what a message means,** not single words. Ordinary messages get a reply, sensitive or serious private questions get your own deflection line, and emergencies notify you at once.
 - **Flagged sentences.** Write an example sentence and choose what happens when a message means the same.
 - **You choose who gets replies:** everyone, except the people and groups on your exclude list.
@@ -63,11 +64,11 @@ Sentry is not on the Play Store, so Play Protect may show a warning. Only instal
 
 ## Setup
 
-1. **Add your key.** Open **Settings → System** and paste it. **Models → Test models** shows whether it works. Without any key, only the fallback replies work.
-2. **Tell it about you.** Under **Settings → Me**, add your name, a profile and some example replies.
+1. **Add your key.** Open **Settings → AI → Gemini key** and paste it. **Models → Test models** shows whether it works. Without any key, only the fallback replies work.
+2. **Tell it about you.** Under **Settings → You → Me**, add your name, a profile and some example replies.
 3. **Allow notification access.** Open **Replies → Open permissions** and grant it. This is what lets Sentry see and answer messages.
 4. **Allow unrestricted battery** on the same screen, so Android doesn't stop Sentry in the background. Some brands also need auto-start.
-5. **Choose who gets replies.** Sentry replies to everyone, so first add anyone it should never answer under **Replies → People**. Use the full name shown in the chat.
+5. **Choose who gets replies.** Sentry replies to everyone, so first add anyone it should never answer under **Settings → Replies → People**. Use the full name shown in the chat.
 6. **Turn it on.** Tap **Resume** on the Replies tab.
 
 > **"Restricted setting" message on Android 13 or newer?** Open Android **Settings → Apps → Sentry**, tap **⋮** at the top right, choose **Allow restricted settings**, then grant notification access again.
@@ -76,7 +77,7 @@ Sentry is not on the Play Store, so Play Protect may show a warning. Only instal
 
 Gemini always answers first. You can add other services for when it can't:
 
-1. Open **Settings → System → Backup providers** and tap **Groq**, **OpenRouter** or **Other service**.
+1. Open **Settings → AI → Backup providers** and tap **Groq**, **OpenRouter** or **Other service**.
 2. Paste the key from that service. For another service, also enter its address (it must start with `https://`) and a model name.
 3. Tap **Test**. Add more services if you like, and use **Move up** to change their order.
 
@@ -84,10 +85,14 @@ For each message, Sentry asks the next provider as soon as one fails, or when it
 
 Backup providers are only used for auto-replies. Chat and voice calls stay on Gemini. Free plans have small limits that change often, so check them on the provider's website.
 
+## Settings
+
+Five short pages: **You** (me, example replies, status, corrections), **Replies** (apps, people, AI replies, intros, stop list, quiet hours and limit, flagged sentences, chat summaries, ask me), **AI** (Gemini key, models, backup providers), **System** (permissions, alerts, report and records, backup, about) and **Advanced** (fallback timing, chat saving, voice, learned Instagram names). Every page is in the search at the top.
+
 ## People, status and corrections
 
-- **People** (under **Replies → People**) is where a person gets a note, a nickname, a tone and a language, a status of their own, and switches that differ from the app's. If the same person writes from two apps, add the other name there. Sentry never links two names by itself.
-- **Current status** (under **Settings → Rules → Current status**) tells Sentry what you are doing today. Replies may state it as a fact, and never turn it into a promise. It ends by itself.
+- **People** (under **Settings → Replies → People**) is where a person gets a note, a nickname, a tone and a language, a status of their own, and switches that differ from the app's. If the same person writes from two apps, add the other name there. Sentry never links two names by itself.
+- **Current status** (under **Settings → You → Current status**) tells Sentry what you are doing today. Replies may state it as a fact, and never turn it into a promise. It ends by itself.
 - **Corrections** (in the live feed, "Would have said") keep your own wording. Up to three relevant ones are added to a request as examples. They never send anything.
 - **Ask me** sends "let me check and tell you" instead of asking the person back, then waits for you on the Ask me screen.
 
@@ -99,14 +104,14 @@ Sentry does not update itself. To check for a new version, use **Settings → Sy
 
 ## If Google retires a Gemini model
 
-Sentry tells you when its models stop working. Open **Settings → System → Models** and tap **Test models**. If a model is gone, Sentry lists the ones your key can use. Tap one to switch. You don't need a new version of Sentry for this.
+Sentry tells you when its models stop working. Open **Settings → AI → Models** and tap **Test models**. If a model is gone, Sentry lists the ones your key can use. Tap one to switch. You don't need a new version of Sentry for this.
 
 ## Before you turn it on
 
 - **Sensitive questions get a deflection reply.** This covers things like income, address, relationships or a serious illness. An example is *"Not something I can answer. That's for Aftab."* You can change these lines and your name. Casual questions about family, studies, health or mood get a short normal reply.
 - **Sentry should not make up facts about you.** When your profile has no answer, it stays vague or asks back. This works most of the time, but an AI can still guess. The more your profile says, the better.
 - **Codes, passwords, and card or bank details get no reply.** Sentry looks for them on your phone, never sends those messages to any AI and does not save their text. The check looks for common patterns, so it can miss some.
-- **If no AI can answer, a fallback reply is sent.** The same happens when the AI's reply would promise something, agree to pay or confirm a meeting. Each chat gets at most one fallback reply in 30 minutes, which you can change under **Replies → AI replies**. In between you get a notification. If the message looks urgent, you get an alert and no fallback is sent.
+- **If no AI can answer, a fallback reply is sent.** But when the answer would confirm a meeting, agree to pay or make a promise, Sentry asks you instead: it sends a short "let me check" line, notifies you and sends your answer to that chat once. A reply that carries a code or account detail is never sent. Each chat gets at most one fallback reply in 30 minutes, which you can change under **Settings → Advanced**. In between you get a notification. If the message looks urgent, you get an alert and no fallback is sent.
 - **Your profile can appear in replies.** Leave out anything your contacts should not know.
 - **AI replies don't say they are AI.** They are written as if you typed them, so consider telling the people you talk to.
 - **AI makes mistakes.** Check the daily activity in **Stats** from time to time.
@@ -144,7 +149,7 @@ Sentry tells you when its models stop working. Open **Settings → System → Mo
 | No replies are sent | Check that Replies says **On**, notification access is granted, and WhatsApp notifications are enabled |
 | It stops after a while | Allow unrestricted battery and auto-start. If Replies says it is not connected, turn notification access off and on again |
 | One app gets no replies | Open **Replies → All recent messages**. If a new message doesn't change **Last message seen** for that app, the app didn't show a notification Sentry can read |
-| "Not answered" notifications | The notification names the reason. **Replies → All recent messages** shows which AI was asked and what went wrong. For the Gemini key, models or quota, use **Settings → System → Models → Test models** |
+| "Not answered" notifications | The notification names the reason. **Replies → All recent messages** shows which AI was asked and what went wrong. For the Gemini key, models or quota, use **Settings → AI → Models → Test models** |
 | It replied once, then went quiet | Open **Stats → Today**. Every skipped message shows its reason, such as a cooldown or a group message that doesn't mention you |
 | Some messages are never answered on Android 15 or newer | Android hides notifications that seem to contain a code, sometimes including ordinary messages with numbers or from unsaved numbers. Stats lists them as skipped. Turning off Android's **Enhanced notifications** stops this, but then every app with notification access can read your OTP codes, and you lose Android's suggested replies |
 | "App not installed" when updating | The installed copy came from a different source, or it is a newer version |
@@ -182,7 +187,7 @@ The debug build also has a **Notification check** app icon. It shows every field
 <details>
 <summary><b>Releasing a new version (maintainer)</b></summary>
 
-1. In `sentry/version.json`, raise `version_name` (for example `1.8.1`) **and** `version_code` (`12` → `13`), then update `release_notes` and `changelog`.
+1. In `sentry/version.json`, raise `version_name` (for example `2.0.1`) **and** `version_code` (`14` → `15`), then update `release_notes` and `changelog`.
 2. Merge to `main`.
 
 GitHub Actions builds the APK, checks its version and signature, and publishes it as a new release. Existing releases are never changed or deleted. The APK is attached to the release only, so it uses no Actions artifact storage.

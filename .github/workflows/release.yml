@@ -80,6 +80,10 @@ jobs:
       - uses: gradle/actions/wrapper-validation@v6
         if: steps.version.outputs.publish == 'true'
 
+      # A failing test stops the release before anything is signed or published.
+      - name: Run the tests
+        run: ./gradlew :sentry:testDebugUnitTest --no-daemon --no-configuration-cache --console=plain
+
       - name: Build APK
         if: steps.version.outputs.publish == 'true'
         env:

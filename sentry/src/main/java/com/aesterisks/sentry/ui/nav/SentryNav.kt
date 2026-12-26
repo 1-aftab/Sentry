@@ -13,10 +13,18 @@ sealed interface SubScreen {
 
     // Settings
     data object SettingsHub : SubScreen
+
+    /** The five settings groups. */
+    data object SettingsYou : SubScreen
+    data object SettingsReplies : SubScreen
+    data object SettingsAi : SubScreen
+    data object SettingsSystem : SubScreen
+    data object SettingsAdvanced : SubScreen
+
     data object Me : SubScreen
     data object Examples : SubScreen
-    data object Rules : SubScreen
-    data object System : SubScreen
+    data object GeminiKey : SubScreen
+    data object Alerts : SubScreen
     data object Models : SubScreen
     data object Providers : SubScreen
 

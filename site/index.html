@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0B0D">
+<title>Sentry</title>
+<meta name="description" content="hey, I'm Sentry.">
+<meta property="og:title" content="Sentry">
+<meta property="og:description" content="hey, I'm Sentry.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="orb" aria-hidden="true"></canvas>
+
+  <!-- The caption is the whole page: one line at a time, in Sentry's voice. -->
+  <p id="caption" aria-live="polite"></p>
+
+  <button id="begin" type="button">tap to begin</button>
+
+  <nav id="links" aria-label="where to find him">
+    <a id="ig" href="#" rel="me noopener">instagram</a>
+    <a id="gh" href="https://github.com/1-aftab" rel="me noopener">github</a>
+  </nav>
+
+  <button id="again" type="button">once more</button>
+</main>
+
+<script src="three.min.js"></script>
+<script src="orb.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  /* Change this one line to your Instagram handle, or paste a full URL. */
+  var INSTAGRAM = "instagram.com/YOUR_HANDLE";
+
+  var ig = document.getElementById("ig");
+  ig.href = INSTAGRAM.indexOf("http") === 0 ? INSTAGRAM : "https://" + INSTAGRAM;
+  ig.textContent = INSTAGRAM.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "").split("/")[1] ||
+    "instagram";
+
+  var LINES = [
+    { text: "hey, I'm Sentry. nice to see you here.", mood: "wave" },
+    { text: "Aftab built me.", mood: "bright" },
+    { text: "and yeah, I work for him.", mood: "plain" },
+    { text: "I look after his online life.", mood: "steady" },
+    { text: "so if he's busy, I've got it.", mood: "alive" },
+    { text: "anyway, make yourself at home.", mood: "breathing" }
+  ];
+
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var caption = document.getElementById("caption");
+  var begin = document.getElementById("begin");
+  var again = document.getElementById("again");
+  var links = document.getElementById("links");
+  var canvas = document.getElementById("orb");
+
+  var orb = null;
+  try {
+    orb = window.SentryOrb.mount(canvas, { reducedMotion: reduced });
+    orb.start();
+  } catch (e) {
+    /* Without WebGL the page is still readable; it just loses the orb. */
+    canvas.style.display = "none";
+  }
+
+  var index = -1, typing = false, timer = null, done = false;
+
+  function show(line) {
+    if (orb) orb.mood(line.mood);
+  }
+
+  function typeLine(i) {
+    clearTimeout(timer);
+    index = i;
+    if (i >= LINES.length) return finish();
+    var line = LINES[i];
+    show(line);
+    if (reduced) { caption.textContent = line.text; timer = setTimeout(next, 2600); return; }
+    typing = true;
+    var n = 0;
+    caption.textContent = "";
+    (function step() {
+      caption.textContent = line.text.slice(0, ++n);
+      if (n < line.text.length) {
+        timer = setTimeout(step, line.text.charAt(n - 1) === "," ? 150 : 38);
+      } else {
+        typing = false;
+        timer = setTimeout(next, 1500);
+      }
+    })();
+  }
+
+  function next() {
+    if (index + 1 >= LINES.length) return finish();
+    typeLine(index + 1);
+  }
+
+  function finish() {
+    done = true;
+    clearTimeout(timer);
+    document.body.classList.add("ended");
+    links.classList.add("shown");
+    again.classList.add("shown");
+    if (orb) orb.mood("breathing");
+  }
+
+  function start() {
+    begin.classList.add("gone");
+    typeLine(0);
+  }
+
+  function skip() {
+    if (!document.body.classList.contains("begun")) return;
+    if (done) return;
+    /* a tap finishes the line that is being typed, then moves on */
+    if (typing) {
+      clearTimeout(timer);
+      caption.textContent = LINES[index].text;
+      typing = false;
+      timer = setTimeout(next, 700);
+    } else {
+      clearTimeout(timer);
+      next();
+    }
+  }
+
+  begin.addEventListener("click", function (e) {
+    e.stopPropagation();
+    if (!document.body.classList.contains("begun")) {
+      document.body.classList.add("begun");
+      if (orb) { orb.ripple(); }
+      start();
+    }
+  });
+
+  again.addEventListener("click", function (e) {
+    e.stopPropagation();
+    document.body.classList.remove("ended");
+    links.classList.remove("shown");
+    again.classList.remove("shown");
+    done = false;
+    caption.textContent = "";
+    typeLine(0);
+  });
+
+  document.addEventListener("pointerdown", function (e) {
+    if (e.target === again || e.target === begin) return;
+    if (!document.body.classList.contains("begun")) {
+      document.body.classList.add("begun");
+      if (orb) orb.ripple();
+      start();
+      return;
+    }
+    if (orb) orb.ripple();
+    skip();
+  }, { passive: true });
+
+  /* The orb leans towards the finger. */
+  document.addEventListener("pointermove", function (e) {
+    if (!orb) return;
+    var nx = (e.clientX / window.innerWidth) * 2 - 1;
+    var ny = (e.clientY / window.innerHeight) * 2 - 1;
+    orb.look(nx, ny);
+  }, { passive: true });
+
+  document.addEventListener("pointerleave", function () { if (orb) orb.look(0, 0); }, { passive: true });
+
+  window.addEventListener("keydown", function (e) {
+    if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") {
+      e.preventDefault();
+      if (!document.body.classList.contains("begun")) {
+        document.body.classList.add("begun");
+        start();
+      } else if (!done) skip();
+    }
+  });
+
+  /* A hint for whoever is behind a keyboard. */
+  if (!reduced) caption.textContent = "";
+})();
+</script>
+</body>
+</html>
