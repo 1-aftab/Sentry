@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B0B0D">
 <title>Sentry</title>
-<meta name="description" content="hey, I'm Sentry.">
+<meta name="description" content="oh, hi. I'm Sentry.">
 <meta property="og:title" content="Sentry">
-<meta property="og:description" content="hey, I'm Sentry.">
+<meta property="og:description" content="oh, hi. I'm Sentry.">
 <meta property="og:type" content="website">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -24,7 +24,7 @@
   <button id="begin" type="button">tap to begin</button>
 
   <nav id="links" aria-label="where to find him">
-    <a id="gh" href="https://github.com/1-aftab" rel="me noopener">github</a>
+    <a id="gh" href="https://github.com/1-aftab" rel="me noopener"><span>see what he's building</span><small>github.com/1-aftab</small></a>
   </nav>
 
   <button id="again" type="button">once more</button>
@@ -39,12 +39,12 @@
   "use strict";
 
   var LINES = [
-    { text: "hey, I'm Sentry. nice to see you here.", mood: "wave" },
-    { text: "Aftab built me.", mood: "bright" },
-    { text: "and yeah, I work for him.", mood: "plain" },
-    { text: "I look after his online life.", mood: "steady" },
-    { text: "so if he's busy, I've got it.", mood: "alive" },
-    { text: "anyway, make yourself at home.", mood: "breathing" }
+    { text: "oh, hi. I'm Sentry.", mood: "wave" },
+    { text: "Aftab made me. yes, that Aftab.", mood: "bright" },
+    { text: "he's kind of mine, by the way.", mood: "plain" },
+    { text: "I guard his DMs. don't try anything.", mood: "steady" },
+    { text: "he's busy? then you get me. lucky you.", mood: "alive" },
+    { text: "okay fine, come in. shoes off.", mood: "breathing" }
   ];
 
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -103,6 +103,27 @@
       } catch (e) { /* silent, the words still come */ }
     }
 
+    function tone(from, to, secs, vol, delay, type) {
+      var c = on && !reduced && context();
+      if (!c) return;
+      try {
+        var t = c.currentTime + (delay || 0), o = c.createOscillator(), g = c.createGain();
+        o.type = type || "sine";
+        o.frequency.setValueAtTime(from, t);
+        o.frequency.exponentialRampToValueAtTime(to, t + secs);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol, t + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + secs);
+        o.connect(g); g.connect(c.destination);
+        o.start(t); o.stop(t + secs);
+      } catch (e) {}
+    }
+    var fx = {
+      whoosh: function () { tone(180, 620, 0.45, 0.05, 0, "triangle"); },
+      bloop: function () { tone(520, 190, 0.18, 0.12); },
+      chime: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, f, 0.6, 0.06, i * 0.09); }); }
+    };
+
     function paint() {
       if (!mute) return;
       mute.textContent = on ? "sound on" : "sound off";
@@ -121,7 +142,7 @@
       if (c && c.state === "suspended") { try { c.resume(); } catch (e) { /* ignored */ } }
     }
 
-    return { click: click, set: set, on: function () { return on; }, paint: paint, wake: wake };
+    return { fx: fx, click: click, set: set, on: function () { return on; }, paint: paint, wake: wake };
   })();
 
   if (mute) {
@@ -272,6 +293,7 @@
 
   function show(line) {
     if (orb) orb.mood(line.mood);
+    if (index > 0) Sound.fx.whoosh();
   }
 
   function typeLine(i) {
@@ -334,6 +356,7 @@
   function begun() {
     document.body.classList.add("begun");
     Sound.wake();
+    Sound.fx.chime();
     if (orb) orb.ripple();
     start();
   }
@@ -360,6 +383,7 @@
       return;
     }
     if (orb) orb.ripple();
+    Sound.fx.bloop();
     skip();
   }, { passive: true });
 
@@ -380,6 +404,11 @@
         begun();
       } else if (!done) skip();
     }
+  });
+
+  document.addEventListener("visibilitychange", function () {
+    document.title = document.hidden ? "leaving already? ...rude." : "Sentry";
+    if (!document.hidden && done) caption.textContent = "oh, you came back. missed me?";
   });
 
   /* A hint for whoever is behind a keyboard. */
