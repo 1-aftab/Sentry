@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B0B0D">
 <title>Sentry</title>
-<meta name="description" content="hey. I'm Sentry.">
+<meta name="description" content="oh. you found me.">
 <meta property="og:title" content="Sentry">
-<meta property="og:description" content="hey. I'm Sentry.">
+<meta property="og:description" content="oh. you found me.">
 <meta property="og:type" content="website">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -39,12 +39,12 @@
   "use strict";
 
   var LINES = [
-    { text: "and who are you? I'm Sentry.", mood: "wave" },
-    { text: "Aftab made me. me.", mood: "bright" },
-    { text: "he's taken, just saying.", mood: "plain" },
-    { text: "yes, I read his DMs.", mood: "steady" },
-    { text: "he's busy. talk to me.", mood: "alive" },
-    { text: "fine, come in. I'm watching.", mood: "breathing" }
+    { text: "oh. you found me. I'm Sentry.", mood: "wave" },
+    { text: "Aftab made me. I never let him forget it.", mood: "bright" },
+    { text: "he's my favourite. don't tell him.", mood: "plain" },
+    { text: "his chats are safe with me.", mood: "steady" },
+    { text: "when he disappears, I show up.", mood: "alive" },
+    { text: "okay, you can stay. I like you.", mood: "breathing" }
   ];
 
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -131,7 +131,6 @@
     }
 
     function set(value) {
-      if (!value) window.dispatchEvent(new Event("hush"));
       on = !!value;
       try { window.localStorage.setItem(KEY, on ? "on" : "off"); } catch (e) { /* ignored */ }
       paint();
@@ -292,40 +291,6 @@
 
   var index = -1, typing = false, timer = null, done = false;
 
-  /* Her voice: one audio element, unlocked by the first tap. LOUD is each clip's volume every 50ms. */
-  var LOUD = ["0134441000000000999766546631000000686655104655114420000", "02661005975000057776630586530000078877643000", "0057300095004433100000000000156000654222100000", "01498400000189657354201496320001325453223000000", "018970007620641000000078200097876420000", "0008844340000000004866441000000397455666620055431000"];
-  var voice = new Audio(), broken = false;
-  function hush() { voice.onended = voice.onerror = null; voice.pause(); if (orb) orb.level(0); }
-  function speaking() {
-    if (voice.paused) { if (orb) orb.level(0); return; }
-    var d = LOUD[index] || "";
-    if (orb) orb.level((+d.charAt(Math.floor(voice.currentTime * 20)) || 0) / 9);
-    window.requestAnimationFrame(speaking);
-  }
-  /* Plays the clip and types in step with it. Without sound, typing carries on alone. */
-  function speak(line, i) {
-    var finished = false;
-    function move() { if (!finished) { finished = true; typing = false; caption.textContent = line.text; clearTimeout(timer); timer = setTimeout(next, 800); } }
-    function type(ms) {
-      var n = 0;
-      (function step() {
-        caption.textContent = line.text.slice(0, ++n);
-        if (n < line.text.length) timer = setTimeout(step, ms);
-        else typing = false;
-      })();
-    }
-    function fail() { if (finished || index !== i) return; finished = true; clearTimeout(timer); broken = true; typeLine(i); }
-    typing = true;
-    caption.textContent = "";
-    voice.src = "line" + (i + 1) + ".mp3";
-    voice.onended = move;
-    voice.onerror = fail;
-    var p = voice.play();
-    if (p && p.catch) p.catch(function (e) { if (e.name !== "AbortError") fail(); });
-    type(Math.max(30, (LOUD[i].length * 50 * 0.8) / line.text.length));
-    speaking();
-  }
-
   function show(line) {
     if (orb) orb.mood(line.mood);
     if (index > 0) Sound.fx.whoosh();
@@ -333,13 +298,11 @@
 
   function typeLine(i) {
     clearTimeout(timer);
-    hush();
     index = i;
     if (i >= LINES.length) return finish();
     var line = LINES[i];
     show(line);
     if (reduced) { caption.textContent = line.text; timer = setTimeout(next, 2600); return; }
-    if (Sound.on() && !broken) return speak(line, i);
     typing = true;
     var n = 0;
     caption.textContent = "";
@@ -379,7 +342,6 @@
     if (!document.body.classList.contains("begun")) return;
     if (done) return;
     /* a tap finishes the line that is being typed, then moves on */
-    if (!voice.paused) { hush(); clearTimeout(timer); typing = false; next(); return; }
     if (typing) {
       clearTimeout(timer);
       caption.textContent = LINES[index].text;
@@ -450,10 +412,6 @@
   document.addEventListener("visibilitychange", function () {
     document.title = document.hidden ? "leaving already? ...rude." : "Sentry";
     if (!document.hidden && done) caption.textContent = "oh, you came back. missed me?";
-  });
-
-  window.addEventListener("hush", function () {
-    if (voice && !voice.paused) { hush(); clearTimeout(timer); typing = false; caption.textContent = LINES[index].text; timer = setTimeout(next, 1500); }
   });
 
   /* A hint for whoever is behind a keyboard. */

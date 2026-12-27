@@ -114,7 +114,7 @@
       return p;
     }
 
-    var sphere, mix = 0, loud = 0, said = 0;
+    var sphere, mix = 0;
     var tint = new THREE.Color(TINT.idle);
     var orb = new THREE.Group();
     var points = buildParticles();
@@ -173,9 +173,6 @@
       ripple = since < 0.9 ? Math.max(0, 1 - since / 0.9) : 0;
       U.uRipple.value = ripple;
       amp = (now - ampAt) / 1000 < 0.6 ? Math.max(0, 0.55 * (1 - (now - ampAt) / 600)) : 0;
-      said += (loud - said) * Math.min(1, dt * 18);
-      amp += said * 1.3;
-      orb.scale.multiplyScalar(1 + said * 0.09);
       U.uAmp.value = amp;
 
       renderer.render(scene, camera);
@@ -186,7 +183,6 @@
     resize();
 
     return {
-      level: function (v) { loud = v; },
       mood: function (name) {
         var m = MOODS[name] || MOODS.idle;
         Object.keys(tgt).forEach(function (k) { if (m[k] !== undefined) tgt[k] = m[k]; });
