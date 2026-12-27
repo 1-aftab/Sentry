@@ -172,3 +172,10 @@ body.begun #mute { opacity: 1; pointer-events: auto; }
   #caption { font-size: 22px; }
   #orb { width: min(46vw, 52vh, 460px); height: min(46vw, 52vh, 460px); }
 }
+
+/* The room takes the colour of the line being said. */
+body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .2;
+  background: radial-gradient(circle at 50% 38%, var(--tint, #7a5cff), transparent 62%); }
+#caption { font-weight: 600; font-size: clamp(21px, 6vw, 30px); text-shadow: 0 0 22px var(--tint, #7a5cff); }
+#caption::after { background: var(--tint, #7a5cff); }
+#begin { color: var(--text); border-color: var(--tint, #7a5cff); box-shadow: 0 0 24px -6px var(--tint, #7a5cff); }

@@ -190,6 +190,18 @@
       }
     }
 
+    var shot = null;
+    function shoot() {
+      if (!shot && Math.random() < 0.006) shot = { x: Math.random() * w, y: Math.random() * h * 0.4, life: 1 };
+      if (!shot) return;
+      var g = cx.createLinearGradient(shot.x, shot.y, shot.x - 90, shot.y - 36);
+      g.addColorStop(0, "rgba(255,255,255," + shot.life + ")"); g.addColorStop(1, "rgba(255,255,255,0)");
+      cx.strokeStyle = g; cx.lineWidth = 1.4; cx.beginPath();
+      cx.moveTo(shot.x, shot.y); cx.lineTo(shot.x - 90, shot.y - 36); cx.stroke();
+      shot.x += 9; shot.y += 3.6; shot.life -= 0.018;
+      if (shot.life <= 0) shot = null;
+    }
+
     function tick(t) {
       if (!running) return;
       for (var i = 0; i < list.length; i++) {
@@ -200,6 +212,7 @@
         if (s.y < 0) s.y += h; else if (s.y > h) s.y -= h;
       }
       draw(t);
+      shoot();
       raf = window.requestAnimationFrame(tick);
     }
 

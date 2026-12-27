@@ -23,16 +23,16 @@
   };
 
   var UNI =
-    "uniform float uTime,uAmp,uCyan,uPurple,uBright,uPx,uCamZ,uShapeMorph,uWob;" +
+    "uniform float uTime,uAmp,uCyan,uPurple,uBright,uPx,uCamZ,uMix,uWob;" +
     "uniform vec3 DEEP,BLUE,CYAN,PURP;uniform vec2 uPointer;uniform float uRipple;";
 
   var PART_V = UNI +
-    "attribute float aRnd;attribute vec3 aTriPos;varying vec3 vC;varying float vA;" +
+    "attribute float aRnd;attribute vec3 aTo;varying vec3 vC;varying float vA;" +
     "void main(){" +
-    " vec3 basePos=mix(position,aTriPos,uShapeMorph);" +
+    " vec3 basePos=mix(position,aTo,uMix);" +
     " float base=max(length(basePos),0.001);vec3 d=basePos/base;float t=uTime;" +
     " float n=sin(d.x*3.+t*.8+aRnd*6.)*sin(d.y*3.-t*.6)*sin(d.z*3.+t*.5);" +
-    " float r=base*(1.+n*(.04+uWob*.10)+uAmp*.10*aRnd+.015*sin(t*2.+aRnd*20.));" +
+    " float r=base*(1.+uRipple*.22*sin(base*9.-t*14.)+n*(.04+uWob*.10)+uAmp*.10*aRnd+.015*sin(t*2.+aRnd*20.));" +
     " vec4 mv=modelViewMatrix*vec4(d*r,1.);" +
     " float depth=smoothstep(-1.,1.,mv.z+uCamZ);" +
     " vA=mix(.65,1.,depth);" +
@@ -48,6 +48,30 @@
     "precision mediump float;varying vec3 vC;varying float vA;" +
     "void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vC,smoothstep(.5,.05,d)*vA);}";
 
+  /* A flat shape, drawn once on a hidden canvas and sampled into points. */
+  function shape(draw) {
+    var c = document.createElement("canvas"); c.width = c.height = 100;
+    var x = c.getContext("2d"); x.fillStyle = "#fff"; x.beginPath(); draw(x); x.fill();
+    var d = x.getImageData(0, 0, 100, 100).data, on = [], out = new Float32Array(COUNT * 3);
+    for (var p = 0; p < 10000; p++) if (d[p * 4 + 3] > 128) on.push(p);
+    for (var i = 0; i < COUNT; i++) {
+      var q = on[Math.random() * on.length | 0];
+      out[i * 3] = (q % 100 + Math.random() - 50) / 42;
+      out[i * 3 + 1] = (50 - (q / 100 | 0) - Math.random()) / 42;
+      out[i * 3 + 2] = (Math.random() - 0.5) * 0.18;
+    }
+    return out;
+  }
+  function path(x, pts) { x.moveTo(pts[0], pts[1]); for (var i = 2; i < pts.length; i += 2) x.lineTo(pts[i], pts[i + 1]); x.closePath(); }
+  var SHAPES = {
+    bright: function (x) { x.font = "800 104px sans-serif"; x.textAlign = "center"; x.fillText("A", 50, 88); },
+    plain: function (x) { x.moveTo(50, 88); x.bezierCurveTo(-18, 46, 18, -4, 50, 30); x.bezierCurveTo(82, -4, 118, 46, 50, 88); },
+    steady: function (x) { x.moveTo(50, 6); x.lineTo(88, 20); x.quadraticCurveTo(86, 74, 50, 95); x.quadraticCurveTo(14, 74, 12, 20); x.closePath(); },
+    alive: function (x) { path(x, [58,2, 20,56, 45,56, 38,98, 82,40, 55,40, 70,2]); },
+    breathing: function (x) { path(x, [50,8, 94,46, 82,46, 82,90, 60,90, 60,64, 40,64, 40,90, 18,90, 18,46, 6,46]); }
+  };
+  var TINT = { idle: "#7a5cff", wave: "#3fd0ff", bright: "#ffb454", plain: "#ff5c9a", steady: "#3ee6a8", alive: "#ffe45c", breathing: "#8f7bff" };
+
   function mount(canvas, options) {
     options = options || {};
     var reduced = !!options.reducedMotion;
@@ -60,7 +84,7 @@
     /* The app's dark palette, not the light one the HTML demo starts in. */
     var U = {
       uTime: { value: 0 }, uAmp: { value: 0 }, uCyan: { value: 0.55 }, uPurple: { value: 0.85 },
-      uBright: { value: 1 }, uPx: { value: 300 }, uCamZ: { value: 6 }, uShapeMorph: { value: 0 },
+      uBright: { value: 1 }, uPx: { value: 300 }, uCamZ: { value: 6 }, uMix: { value: 0 },
       uWob: { value: 0.05 }, uPointer: { value: new THREE.Vector2(0, 0) }, uRipple: { value: 0 },
       DEEP: { value: new THREE.Color(0.08, 0.06, 0.22) },
       BLUE: { value: new THREE.Color(0.28, 0.30, 0.95) },
@@ -70,28 +94,18 @@
 
     function buildParticles() {
       var pos = new Float32Array(COUNT * 3), tri = new Float32Array(COUNT * 3), rnd = new Float32Array(COUNT);
-      var TV = [[0, 1.12, 0], [0, -0.42, 1.02], [-0.90, -0.42, -0.52], [0.90, -0.42, -0.52]];
-      var TF = [[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]];
       for (var i = 0; i < COUNT; i++) {
         var y = 1 - 2 * (i + 0.5) / COUNT, rad = Math.sqrt(1 - y * y), th = i * 2.39996;
-        var shell = 0.93 + 0.07 * Math.random();
-        pos[i * 3] = Math.cos(th) * rad * shell;
-        pos[i * 3 + 1] = y * shell;
-        pos[i * 3 + 2] = Math.sin(th) * rad * shell;
-        var f = TF[i % 4];
-        var u = Math.random(), v = Math.random();
-        if (u + v > 1) { u = 1 - u; v = 1 - v; }
-        var w = 1 - u - v;
-        var A = TV[f[0]], B = TV[f[1]], C = TV[f[2]];
-        var tShell = 0.94 + 0.06 * Math.random();
-        tri[i * 3] = (A[0] * w + B[0] * u + C[0] * v) * tShell;
-        tri[i * 3 + 1] = (A[1] * w + B[1] * u + C[1] * v) * tShell;
-        tri[i * 3 + 2] = (A[2] * w + B[2] * u + C[2] * v) * tShell;
+        pos[i * 3] = Math.cos(th) * rad; pos[i * 3 + 1] = y; pos[i * 3 + 2] = Math.sin(th) * rad;
         rnd[i] = Math.random();
       }
+      sphere = pos.slice();
+      tri.set(sphere);
+      /* starts as scattered dust, which gathers into the orb */
+      for (var j = 0; j < pos.length; j++) pos[j] *= 2 + Math.random() * 3;
       var g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-      g.setAttribute("aTriPos", new THREE.BufferAttribute(tri, 3));
+      g.setAttribute("aTo", new THREE.BufferAttribute(tri, 3));
       g.setAttribute("aRnd", new THREE.BufferAttribute(rnd, 1));
       var p = new THREE.Points(g, new THREE.ShaderMaterial({
         vertexShader: PART_V, fragmentShader: DOT_F, uniforms: U, transparent: true, depthWrite: false
@@ -100,6 +114,8 @@
       return p;
     }
 
+    var sphere, mix = 0;
+    var tint = new THREE.Color(TINT.idle);
     var orb = new THREE.Group();
     var points = buildParticles();
     orb.add(points);
@@ -140,7 +156,9 @@
       orb.scale.setScalar(cur.scale * breathe);
       U.uBright.value = cur.bright;
       U.uWob.value = cur.wob;
-      U.uShapeMorph.value = cur.morph;
+      mix = Math.min(1, mix + dt * 0.9);
+      U.uMix.value = mix * mix * (3 - 2 * mix);
+      U.BLUE.value.lerp(tint, Math.min(1, dt * 3));
       U.uCyan.value = 0.35 + cur.glow * 0.35;
       U.uPurple.value = 0.45 + cur.glow * 0.45;
 
@@ -168,6 +186,14 @@
       mood: function (name) {
         var m = MOODS[name] || MOODS.idle;
         Object.keys(tgt).forEach(function (k) { if (m[k] !== undefined) tgt[k] = m[k]; });
+        var a = points.geometry.attributes, from = a.position.array, to = a.aTo.array, e = U.uMix.value;
+        for (var i = 0; i < from.length; i++) from[i] += (to[i] - from[i]) * e;
+        to.set(SHAPES[name] ? shape(SHAPES[name]) : sphere);
+        a.position.needsUpdate = a.aTo.needsUpdate = true;
+        mix = 0; U.uMix.value = 0;
+        tint.set(TINT[name] || TINT.idle);
+        document.body.style.setProperty("--tint", TINT[name] || TINT.idle);
+        if (reduced) { U.uMix.value = 1; U.BLUE.value.copy(tint); renderer.render(scene, camera); }
       },
       look: function (nx, ny) { pointer.tx = Math.max(-1, Math.min(1, nx)); pointer.ty = Math.max(-1, Math.min(1, ny)); },
       ripple: function () { rippleAt = performance.now(); ampAt = performance.now(); },
