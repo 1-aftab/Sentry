@@ -48,8 +48,9 @@ jobs:
 
       - name: Build 1.9.0 and 2.0.0 to update from
         run: |
-          git worktree add ../old 63308d66bd50fe77e267704facdb263046da5a05
-          git worktree add ../mid d0804d37d9212f0c1cc299bf9b34930d6e7396a1
+          # The released code, by tag: those commits are what phones are running today.
+          git worktree add ../old v1.9.0
+          git worktree add ../mid v2.0.0
           ( cd ../mid
             sed -i 's#https://generativelanguage.googleapis.com#http://10.0.2.2:8080#' sentry/src/main/java/com/aesterisks/sentry/data/gemini/GeminiApi.kt
             sed -i 's#android:allowBackup="true"#android:allowBackup="true" android:usesCleartextTraffic="true"#' sentry/src/main/AndroidManifest.xml
@@ -85,8 +86,9 @@ jobs:
       - name: Put the log on the branch and in the output
         if: always()
         run: |
-          $GITHUB_WORKSPACE/e2e/keep.sh || true
-          cat e2e/last-run.txt || true
+          bash -x "$GITHUB_WORKSPACE/e2e/keep.sh" > /tmp/keep.log 2>&1 || true
+          tail -12 /tmp/keep.log | while IFS= read -r line; do echo "::warning::KEEP $line"; done
+          if [ -f e2e/last-run.md ]; then head -3 e2e/last-run.md | while IFS= read -r line; do echo "::warning::LOG $line"; done; fi
 
       - name: Keep the log and the screenshots
         if: always()

@@ -79,8 +79,11 @@ object PlanFilter {
         }
     }
 
-    /** What stops the drafted [reply], or null. Reads the switch and the list itself. */
-    fun blocks(reply: String): String? = matched(reply, active())
+    /**
+     * What stops the drafted [reply], or null. [on] is the switch as [Policy] resolved it for this
+     * chat, so a filter switched off for one app or one person really is off there.
+     */
+    fun blocks(reply: String, on: Boolean = PlanFilter.on()): String? = matched(reply, active(enabled = on))
 
     /** The reason shown to the owner and written into the records. */
     fun reason(phrase: String): String = "My plan filter matched \"$phrase\""

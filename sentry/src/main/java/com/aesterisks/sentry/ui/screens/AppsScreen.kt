@@ -60,6 +60,13 @@ fun AppPageScreen(pkg: String) {
             if (!app.confirmed) JHint("New in Sentry. Watch the first replies here before you rely on it.")
         }
 
+        JCard {
+            PlainRow(
+                "Every feature",
+                if (s.features.isEmpty()) "Follows everyone" else "${s.features.size} set here",
+            ) { SentryNav.open(SubScreen.Controls("app:$pkg")) }
+        }
+
         SectionLabel("GROUPS")
         JCard {
             SegmentedRow(listOf("off" to "Never", "directed" to "When meant", "always" to "Always"), s.groups) {

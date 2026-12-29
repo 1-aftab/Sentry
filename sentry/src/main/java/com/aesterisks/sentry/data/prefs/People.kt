@@ -82,14 +82,7 @@ object People {
     const val FALLBACK = "fallback"
     const val CORRECTIONS = "corrections"
 
-    /** The switches a person can have, with their wording. */
-    val FEATURES = listOf(
-        AI to "AI replies",
-        INTRO to "Intro messages",
-        ASK_ME to "Asks you for facts",
-        STOP to "Knows when to stop",
-        FALLBACK to "Fallback replies",
-    )
+    /* The switches a person can take over are the features in [Feature]; the ids above are theirs. */
 
     /** Tone choices that only apply to this person. "" follows the app. */
     val TONES = listOf("" to "Same as app", "casual" to "Casual", "friendly" to "Friendly", "formal" to "Formal", "professional" to "Professional", "reserved" to "Reserved")

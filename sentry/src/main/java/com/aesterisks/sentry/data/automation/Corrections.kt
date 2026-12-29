@@ -37,8 +37,8 @@ object Corrections {
         ActivityLog.dao.corrections(limit).map(::load)
     }.getOrDefault(emptyList())
 
-    suspend fun forPrompt(personKey: String): List<Correction> =
-        if (!SentryPreferences.correctionsEnabled.value) emptyList() else pick(recent(MAX_KEEP), personKey)
+    suspend fun forPrompt(personKey: String, on: Boolean = SentryPreferences.correctionsEnabled.value): List<Correction> =
+        if (!on) emptyList() else pick(recent(MAX_KEEP), personKey)
 
     /** Returns false when there is nothing to save. */
     suspend fun save(personKey: String, theirs: String, mine: String): Boolean {

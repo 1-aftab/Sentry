@@ -61,8 +61,14 @@ object Status {
     }
 
     /** The owner's own status, or the person's when they have one. */
-    fun forChat(person: Person?, text: String = SentryPreferences.statusText.value, until: Long = SentryPreferences.statusUntil.value, now: Long = System.currentTimeMillis()): String {
-        if (!SentryPreferences.statusEnabled.value) return ""
+    fun forChat(
+        person: Person?,
+        text: String = SentryPreferences.statusText.value,
+        until: Long = SentryPreferences.statusUntil.value,
+        now: Long = System.currentTimeMillis(),
+        on: Boolean = SentryPreferences.statusEnabled.value,
+    ): String {
+        if (!on) return ""
         if (person != null && person.status.isNotBlank()) return active(person.status, person.statusUntil, now)
         return active(text, until, now)
     }

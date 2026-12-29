@@ -94,7 +94,8 @@ object SentryPreferences {
         }
         convertOldSettings()
         upgradeSettings(freshInstall)
-        settingsVersion.set(2)
+        // 3 adds the per-app and per-person switches for every feature.
+        settingsVersion.set(3)
         val now = System.currentTimeMillis()
         if (ignoreBefore.value == 0L) ignoreBefore.set(now)
         if (reportSince.value == 0L) reportSince.set(now)
@@ -189,6 +190,8 @@ object SentryPreferences {
     val fallback4 = pref("fallback_4", "")
     /** Minutes between two fallback replies in one chat. See FallbackRule. */
     val fallbackGapMins = pref("fallback_gap_mins", 30)
+    /** Fallback replies have a switch of their own, like every other feature. */
+    val fallbackEnabled = pref("fallback_enabled", true)
     val ownerName = pref("owner_name", "")
     /** One line per reply. See OwnerProfile. */
     val deflectLines = pref("deflect_lines", OwnerProfile.DEFLECT_LINES)

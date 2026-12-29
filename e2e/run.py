@@ -41,6 +41,10 @@ def check(name, ok, info=""):
     print(("PASS " if ok else "FAIL ") + name, "" if ok else info, flush=True)
     if not ok:
         fails.append(name)
+        # A workflow command becomes an annotation: the only part of this log the API can show us
+        # when artifacts cannot be downloaded.
+        line = " ".join(str(info).split())[:300]
+        print("::warning::FAIL %s :: %s" % (name, line), flush=True)
 
 
 def wait(fn, secs=60):
@@ -116,6 +120,55 @@ def tap(text, scroll=False):
     adb("input tap %d %d" % ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2))
     time.sleep(1.2)
     return True
+
+
+def toggle(text, scroll=False):
+    """Flips the switch on the row with this label: the switch sits at the right end of the row."""
+    b = bounds(text, scroll)
+    if b is None:
+        check("toggle " + text, False, visible())
+        return False
+    size = re.search(r"Physical size: (\d+)x(\d+)", adb("shell wm size"))
+    width = int(size.group(1)) if size else 1080
+    adb("input tap %d %d" % (width - 90, (b[1] + b[3]) // 2))
+    time.sleep(1)
+    return True
+
+
+def set_switch(text, want, name, scroll=False, tries=3):
+    """Turns one switch to the value it should have, waiting for the setting it writes."""
+    def ok():
+        now = pref(name)
+        return now != "" and (now == "true") == want
+
+    if ok():
+        return True
+    for _ in range(tries):
+        toggle(text, scroll)
+        if wait(ok, 8):
+            return True
+    return ok()
+
+
+def app_switch(name):
+    """The value one app stored for a feature, or None when it follows everyone."""
+    m = re.search(r'&quot;%s&quot;:(true|false)' % name, pref("app_settings"))
+    return None if m is None else m.group(1)
+
+
+def set_app_switch(text, name, want, scroll=False, tries=3):
+    """Turns one app's switch to the value it should have, waiting for what that app stored."""
+    def ok():
+        now = app_switch(name)
+        return now is not None and (now == "true") == want
+
+    if ok():
+        return True
+    for _ in range(tries):
+        toggle(text, scroll)
+        if wait(ok, 8):
+            return True
+    return ok()
 
 
 def tap_below(text, dy=90, scroll=False):
@@ -276,6 +329,11 @@ def pref(name):
     return m.group(1) if m.group(1) is not None else m.group(2)
 
 
+def pref_json(name):
+    """A stored JSON setting with the XML escaping undone, so it can be compared as text."""
+    return pref(name).replace("&quot;", '"').replace("&amp;", "&")
+
+
 def told(text):
     return text in adb("shell dumpsys notification --noredact")
 
@@ -392,17 +450,17 @@ check("2.0.0 keeps the holding line", pref("ask_me_line") == "one moment, checki
 shot("e2e/mid")
 
 # ---- the second update: 2.0.1 over 2.0.0
-print("installing 2.0.1 over it", flush=True)
+print("installing 2.1.0 over it", flush=True)
 out = sh("adb install -r new.apk | tail -2")
 print(out, flush=True)
-check("2.0.1 installs over 2.0.0", "Success" in out, out)
+check("2.1.0 installs over 2.0.0", "Success" in out, out)
 started_new = start()
 version = adb("shell dumpsys package %s | grep versionName" % P)
 code = adb("shell dumpsys package %s | grep versionCode" % P)
 print("package:", version.strip(), code.strip(), flush=True)
-check("the phone runs 2.0.1", "2.0.1" in version, version)
-check("it is version code 15", "versionCode=15" in code, code)
-check("2.0.1 starts", started_new, focused())
+check("the phone runs 2.1.0", "2.1.0" in version, version)
+check("it is version code 16", "versionCode=16" in code, code)
+check("2.1.0 starts", started_new, focused())
 check("the records survive both updates", count("select count(*) from chat_messages") >= before_messages,
       (before_messages, count("select count(*) from chat_messages")))
 check("the database is still version 4", db("pragma user_version") == [(4,)], db("pragma user_version"))
@@ -539,9 +597,61 @@ found = [x for x in ("Permissions", "Alerts", "Report and records", "Backup", "A
 check("System holds permissions, alerts, records, backup and about", len(found) == 5, (found, visible()))
 shot("e2e/settings")
 
+# ---- one switch for every feature
+def open_group(group, row):
+    """Lands on one page of the settings, without depending on how many backs it takes."""
+    open_hub()
+    tap(group, scroll=True)
+    time.sleep(1)
+    return tap(row, scroll=True)
+
+
+opened = open_group("Replies", "Controls")
+seen = " ".join(visible())
+check("the Replies group opens Controls", opened and "WHAT SENTRY DOES" in seen, visible())
+wanted = ["AI replies", "Fallback replies", "Intro messages", "Know when to stop", "Ask me",
+          "Corrections", "Plan filter", "Chat summaries", "Status", "Quiet hours"]
+found = [f for f in wanted if bounds(f, scroll=True)]
+check("every feature has a switch in one place", len(found) == len(wanted), (found, visible()))
+shot("e2e/controls")
+
+check("the plan filter starts on", pref("plan_filter") in ("", "true"), pref("plan_filter"))
+row = bounds("Plan filter", scroll=True)
+print("::warning::DBG plan row %s, plan_filter=%r, switches=%s" % (
+    row, pref("plan_filter"), re.findall(r'checked="(true|false)"', dump_xml())[:12]), flush=True)
+off = set_switch("Plan filter", False, "plan_filter", scroll=True)
+check("switching it off here turns it off for everyone", off and pref("plan_filter") == "false", pref("plan_filter"))
+back_on = set_switch("Plan filter", True, "plan_filter", scroll=True)
+check("and switching it back on does the same", back_on and pref("plan_filter") == "true", pref("plan_filter"))
+shot("e2e/controls-off")
+
+# ---- one app's own switch
+check("the app page opens", open_group("Replies", "Apps") and tap("WhatsApp", scroll=True), visible())
+check("the app page has a way in", tap("Every feature", scroll=True) and
+      "WHAT SENTRY DOES HERE" in " ".join(visible()), visible())
+check("the app's controls list the features", bounds("Plan filter", scroll=True) is not None, visible())
+check("one app's switch says it follows everyone",
+      any("Follows everyone" in v for v in visible()), visible())
+everyone = pref("intro_enabled")
+set_app_switch("Intro messages", "intro", True, scroll=True)
+check("a switch set for this app is saved for that app alone",
+      app_switch("intro") == "true", (app_switch("intro"), pref("app_settings")))
+check("switching one app did not switch everyone", pref("intro_enabled") == everyone, (everyone, pref("intro_enabled")))
+shot("e2e/app-controls")
+
+# ---- and it is still there after a restart
+restart()
+check("the app's choice survives a restart", open_group("Replies", "Apps") and tap("WhatsApp", scroll=True) and
+      tap("Every feature", scroll=True) and app_switch("intro") == "true", (app_switch("intro"), visible()))
+tap("Follow everyone again in WhatsApp", scroll=True)
+check("handing it back clears the app's choices", app_switch("intro") is None, pref("app_settings"))
+
+home()
 log = adb("logcat -d -t 400")
 check("nothing crashed", "FATAL EXCEPTION" not in log, log[-1500:])
 print("device at the end:", sh("adb devices").strip().replace("\n", " | "), flush=True)
 check("the app is still running", alive(), focused())
-print("\nFAILED: %s" % fails if fails else "\nALL PASSED (%d checks)" % checks, flush=True)
+summary = ("FAILED: %s" % fails) if fails else ("ALL PASSED (%d checks)" % checks)
+print("\n" + summary, flush=True)
+print("::%s::%s" % ("warning" if fails else "notice", "E2E " + summary[:400]), flush=True)
 sys.exit(1 if fails else 0)

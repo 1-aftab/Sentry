@@ -1,18 +1,16 @@
 {
-  "version_code": 15,
-  "version_name": "2.0.1",
+  "version_code": 16,
+  "version_name": "2.1.0",
   "min_supported_version_code": 1,
-  "release_notes": "Reverts reply behaviour to 1.9.0 because of glitches in 2.0.0. Keeps the new layout and adds a custom plan filter.",
+  "release_notes": "One switch for every feature: for everyone, for one app, or for one person. The closest one wins.",
   "changelog": [
-    "Replies work the way they did in 1.9.0 again: no per-language holding lines, no stop-drafting switch, no new reply rules",
-    "New Plan filter in Replies: the AI's drafted reply is stopped when it promises a meeting, a time or money",
-    "Seven built-in phrases, every one of them can be switched off, and your own phrases can be added, changed and removed",
-    "Phrases are matched on the phone, ignoring capitals, punctuation and extra spaces, and also inside a longer reply",
-    "When the plan filter stops a reply, Ask me sends your holding line, tells you once and sends your answer once",
-    "The holding line is not repeated while a question is still waiting",
-    "The five settings groups, the Replies tab, the one row and switch style and settings search stay",
-    "The website keeps the orb, the typed lines and the GitHub link, adds a soft typing click with a sound switch, and a slow starfield behind it",
-    "Test suite still runs in the release workflow, so a failing test stops a release"
+    "New Controls screen in Replies: every feature Sentry has, with one on/off switch each",
+    "The same switch works for one app (Apps, then the app) and for one person (People, then the person)",
+    "A person's choice beats the app's, and the app's beats everyone's; anything left alone follows the layer above",
+    "Each switch row says which layer is deciding, and each scope has a Follow everyone again button",
+    "Fallback replies now have a switch of their own, like every other feature",
+    "Codes, passwords, bank details and urgent messages are still stopped for everyone and have no switch",
+    "Replies behave exactly as in 2.0.1: same plan filter, same Ask me flow, no new reply rules"
   ],
   "is_critical": false
 }
