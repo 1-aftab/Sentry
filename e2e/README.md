@@ -51,6 +51,10 @@ debug builds must lose `applicationIdSuffix` or they install beside the real app
 | the live feed says why | the owner can see what happened |
 | the answer typed on the Replies tab reaches the chat exactly once | answering once is the promise |
 | the settings have five groups, each with its rows | the new navigation is complete |
+| Replies → Controls lists every feature with a switch | one place for all of them |
+| a switch turned off there changes it for everyone | the switch really decides |
+| one app's switch is saved for that app alone, survives a restart, and can be handed back | the app layer works |
+| the app page opens its own switches | the layer is reachable |
 | nothing crashed, the app is still running | no regression along the way |
 
 The run ends with `ALL PASSED (n checks)` or a list of what failed, and the failing line carries

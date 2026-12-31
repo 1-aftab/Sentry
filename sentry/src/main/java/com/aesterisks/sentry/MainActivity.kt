@@ -60,6 +60,7 @@ import com.aesterisks.sentry.ui.screens.ChatHistoryScreen
 import com.aesterisks.sentry.data.service.AttentionAlerts
 import com.aesterisks.sentry.ui.screens.AskMeScreen
 import com.aesterisks.sentry.ui.screens.ChatScreen
+import com.aesterisks.sentry.ui.screens.ControlsScreen
 import com.aesterisks.sentry.ui.screens.CorrectionsScreen
 import com.aesterisks.sentry.ui.screens.IntrosScreen
 import com.aesterisks.sentry.ui.screens.PersonProfileScreen
@@ -231,6 +232,7 @@ private fun SubScreenContent(sub: SubScreen) {
         SubScreen.Corrections -> CorrectionsScreen()
         SubScreen.AskMe -> AskMeScreen()
         SubScreen.PlanFilter -> PlanFilterScreen()
+        is SubScreen.Controls -> ControlsScreen(sub.scope)
         SubScreen.FlaggedSentences -> FlaggedSentencesScreen()
         SubScreen.ActivityHistory -> ActivityHistoryScreen()
         SubScreen.ActivitySettings -> ActivitySettingsScreen()

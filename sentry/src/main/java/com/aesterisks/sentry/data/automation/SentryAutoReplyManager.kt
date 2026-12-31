@@ -22,9 +22,11 @@ import com.aesterisks.sentry.data.ai.Summaries
 import com.aesterisks.sentry.data.activity.ChatIntroRow
 import com.aesterisks.sentry.data.prefs.AppRules
 import com.aesterisks.sentry.data.prefs.AppSettings
+import com.aesterisks.sentry.data.prefs.Feature
 import com.aesterisks.sentry.data.prefs.OwnerProfile
 import com.aesterisks.sentry.data.prefs.People
 import com.aesterisks.sentry.data.prefs.Person
+import com.aesterisks.sentry.data.prefs.Policy
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.data.prefs.Status
 import com.aesterisks.sentry.data.service.AttentionAlerts
@@ -302,7 +304,8 @@ object SentryAutoReplyManager {
         chat.seenTexts.values.removeAll { now - it > 60_000L }
         if (messages.isEmpty()) return
 
-        val quiet = SentryPreferences.scheduleEnabled.value && SentryAutoReplyHelper.inQuietHours(
+        val quietPerson = runCatching { People.of(chat.name) }.getOrNull()
+        val quiet = Policy.isOn(Feature.SCHEDULE, quietPerson, settings) && SentryAutoReplyHelper.inQuietHours(
             Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
             SentryPreferences.scheduleStart.value,
             SentryPreferences.scheduleEnd.value,
@@ -722,7 +725,7 @@ object SentryAutoReplyManager {
      * It needs no AI, and it keeps the old reply coming right after it.
      */
     private suspend fun greetIfDue(chat: Chat, batch: List<Incoming>, person: Person?) {
-        val on = person?.on(People.INTRO, SentryPreferences.introEnabled.value) ?: SentryPreferences.introEnabled.value
+        val on = Policy.isOn(Feature.INTRO, person, chat.packageName)
         val lines = Intros.lines()
         val handle = chat.handle
         if (!on || chat.isGroup || lines.isEmpty() || handle == null) return
@@ -759,7 +762,7 @@ object SentryAutoReplyManager {
 
     /** True when the whole batch is an acknowledgement that needs no answer at all. */
     private suspend fun nothingToAnswer(chat: Chat, batch: List<Incoming>, person: Person?): Boolean {
-        val on = person?.on(People.STOP, SentryPreferences.stopWordsEnabled.value) ?: SentryPreferences.stopWordsEnabled.value
+        val on = Policy.isOn(Feature.STOP, person, chat.packageName)
         if (!on) return false
         val last = runCatching { ActivityLog.dao.lastOwnText(chat.key) }.getOrNull()
             ?.let(SecretBox::decrypt).orEmpty().ifEmpty { chat.lastReply }
@@ -851,7 +854,7 @@ object SentryAutoReplyManager {
 
     /** Asks the AI what to do and what to write. When that fails, the owner's fallback replies are used. */
     private suspend fun decide(chat: Chat, batch: List<Incoming>, person: Person?): Plan {
-        val aiOn = person?.on(People.AI, SentryPreferences.aiDraft.value) ?: SentryPreferences.aiDraft.value
+        val aiOn = Policy.isOn(Feature.AI, person, chat.packageName)
         val noAi = when {
             !aiOn -> "AI replies are off"
             !ReplyAi.available -> "No API key"
@@ -884,9 +887,9 @@ object SentryAutoReplyManager {
     /** What the AI may know besides the profile: status, the summary, the owner's corrections. */
     private suspend fun contextFor(chat: Chat, person: Person?): ReplyPrompt.Context {
         val now = System.currentTimeMillis()
-        val summary = if (SentryPreferences.summaryEnabled.value) Summaries.text(chat.key) else ""
-        val corrections = if (Corrections.on(person)) {
-            Corrections.lines(Corrections.forPrompt(person?.key.orEmpty()))
+        val summary = if (Policy.isOn(Feature.SUMMARY, person, chat.packageName)) Summaries.text(chat.key) else ""
+        val corrections = if (Policy.isOn(Feature.CORRECTIONS, person, chat.packageName)) {
+            Corrections.lines(Corrections.forPrompt(person?.key.orEmpty(), on = true))
         } else {
             ""
         }
@@ -897,14 +900,14 @@ object SentryAutoReplyManager {
             note = person?.note.orEmpty(),
             tone = person?.tone.orEmpty(),
             language = person?.language.orEmpty(),
-            status = Status.forChat(person, now = now),
+            status = Status.forChat(person, now = now, on = Policy.isOn(Feature.STATUS, person, chat.packageName)),
             statusUntil = Status.untilForChat(person),
             summary = summary,
             corrections = corrections,
             assistant = Intros.assistantStillOn(
                 intro?.sentAt ?: 0L, lastOwn, SentryPreferences.introQuietHours.value, now,
             ),
-            askMe = AskMe.enabled(person),
+            askMe = Policy.isOn(Feature.ASK, person, chat.packageName),
         )
     }
 
@@ -918,10 +921,10 @@ object SentryAutoReplyManager {
         setAiStatus("OK via ${answer.model}")
         // The owner's own plan filter. A promised meeting, time or money is never sent by the AI.
         if (decision.action == FlagAction.REPLY) {
-            val phrase = PlanFilter.blocks(decision.reply)
+            val phrase = PlanFilter.blocks(decision.reply, on = Policy.isOn(Feature.PLAN, person, chat.packageName))
             if (phrase != null) {
                 val reason = PlanFilter.reason(phrase)
-                return if (AskMe.enabled(person)) {
+                return if (Policy.isOn(Feature.ASK, person, chat.packageName)) {
                     AskOwner(AskMe.line(), AskMe.missing("the plan in \"$phrase\""), reason).also { it.ai = answer.model }
                 } else {
                     unsure(reason).also { it.ai = answer.model }
@@ -929,7 +932,9 @@ object SentryAutoReplyManager {
             }
         }
         // A missing fact, only when the owner asked to be asked.
-        if (decision.action == FlagAction.REPLY && decision.needs.isNotBlank() && AskMe.enabled(person)) {
+        if (decision.action == FlagAction.REPLY && decision.needs.isNotBlank() &&
+            Policy.isOn(Feature.ASK, person, chat.packageName)
+        ) {
             return AskOwner(AskMe.line(), AskMe.missing(decision.needs), decision.reason).also { it.ai = answer.model }
         }
         return when (decision.action) {
@@ -952,8 +957,8 @@ object SentryAutoReplyManager {
     }
 
     private suspend fun fallbackStep(chat: Chat, batch: List<Incoming>, person: Person?): FallbackRule.Step {
-        // This person may have fallback replies switched off, so only the owner is told.
-        val allowed = person?.on(People.FALLBACK, true) ?: true
+        // Fallback replies have their own switch for everyone, for one app and for one person.
+        val allowed = Policy.isOn(Feature.FALLBACK, person, chat.packageName)
         // The records also know about replies from before a restart.
         val last = maxOf(chat.fallbackAt, runCatching { ActivityLog.dao.lastFallback(chat.key) }.getOrNull() ?: 0L)
         return FallbackRule.next(

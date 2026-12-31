@@ -7,7 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.aesterisks.sentry.data.prefs.Feature
 import com.aesterisks.sentry.data.prefs.People
+import com.aesterisks.sentry.data.prefs.Policy
 import com.aesterisks.sentry.data.prefs.SentryPreferences
 import com.aesterisks.sentry.data.prefs.Person
 import com.aesterisks.sentry.data.prefs.Status
@@ -74,22 +76,23 @@ fun PersonProfileScreen(key: String) {
 
         SectionLabel("WHAT SENTRY DOES HERE")
         JCard {
-            People.FEATURES.forEach { (id, label) ->
-                val global = when (id) {
-                    People.AI -> SentryPreferences.aiDraft.value
-                    People.INTRO -> SentryPreferences.introEnabled.value
-                    People.ASK_ME -> SentryPreferences.askMeEnabled.value
-                    People.STOP -> SentryPreferences.stopWordsEnabled.value
-                    else -> true
-                }
+            Feature.entries.forEach { feature ->
+                val own = p.switches[feature.id]
                 JSwitch(
-                    title = label,
-                    subtitle = if (p.switches.containsKey(id)) "Set for this person" else "Follows the app setting",
-                    checked = p.on(id, global),
-                ) { on -> save(p.copy(switches = p.switches + (id to on))) }
+                    title = feature.label,
+                    subtitle = when {
+                        own == null -> "Follows the app · everyone has it ${if (feature.everyone()) "on" else "off"}"
+                        else -> "${if (own) "On" else "Off"} · just for ${p.name}"
+                    },
+                    checked = own ?: feature.everyone(),
+                ) { on -> save(Policy.setPerson(p, feature, on)) }
             }
+            JHint(
+                "A switch here beats the app, and the app beats everyone. Leave one alone and it follows " +
+                    "the app it came in.",
+            )
             if (p.switches.isNotEmpty()) {
-                ApprovalButton("Follow the app settings again") { save(p.copy(switches = emptyMap())) }
+                ApprovalButton("Follow everyone and every app again") { save(p.copy(switches = emptyMap())) }
             }
         }
 

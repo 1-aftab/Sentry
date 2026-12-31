@@ -15,6 +15,11 @@ data class AppSettings(
     val tone: String = "",
     /** The owner's @ in this app. Several can be separated by commas. */
     val handle: String = "",
+    /**
+     * The features this app answers differently from everyone else, by [Feature.id]. A feature that
+     * is not here follows the setting for everyone.
+     */
+    val features: Map<String, Boolean> = emptyMap(),
 )
 
 /** Reads and saves [AppSettings], kept as JSON by package name in one preference. */
@@ -32,21 +37,41 @@ object AppRules {
                 cooldownSecs = o.optInt("cooldown", standard.cooldownSecs),
                 tone = o.optString("tone", standard.tone),
                 handle = o.optString("handle", standard.handle),
+                features = keyedBools(o.optJSONObject("features")),
             )
         }.toMap()
     }
 
     fun save(settings: Map<String, AppSettings>): String = JSONObject().apply {
         settings.forEach { (pkg, s) ->
-            put(
-                pkg,
-                JSONObject().put("on", s.on).put("groups", s.groups).put("cooldown", s.cooldownSecs)
-                    .put("tone", s.tone).put("handle", s.handle),
-            )
+            val o = JSONObject().put("on", s.on).put("groups", s.groups).put("cooldown", s.cooldownSecs)
+                .put("tone", s.tone).put("handle", s.handle)
+            // Only what this app took over; an app that follows everyone writes nothing extra.
+            if (s.features.isNotEmpty()) {
+                o.put("features", JSONObject().apply { s.features.forEach { (id, on) -> put(id, on) } })
+            }
+            put(pkg, o)
         }
     }.toString()
 
+    /** Reads one of the small maps stored beside an app, ignoring anything of a newer version. */
+    private fun keyedBools(o: JSONObject?): Map<String, Boolean> {
+        if (o == null) return emptyMap()
+        val out = mutableMapOf<String, Boolean>()
+        o.keys().asSequence().forEach { k -> if (o.has(k)) out[k] = o.optBoolean(k) }
+        return out
+    }
+
     fun of(pkg: String, raw: String = SentryPreferences.appSettings.value): AppSettings = parse(raw)[pkg] ?: AppSettings()
+
+    /** Gives one feature an answer for one app, or takes it back when [on] is null. */
+    fun setFeature(pkg: String, id: String, on: Boolean?) {
+        val now = parse(SentryPreferences.appSettings.value)
+        val app = now[pkg] ?: AppSettings()
+        val next = if (on == null) app.features - id else app.features + (id to on)
+        if (next == app.features) return
+        set(pkg, app.copy(features = next))
+    }
 
     fun set(pkg: String, settings: AppSettings) {
         SentryPreferences.appSettings.set(save(parse(SentryPreferences.appSettings.value) + (pkg to settings)))

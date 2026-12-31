@@ -51,6 +51,8 @@ sealed interface SubScreen {
     data object Corrections : SubScreen
     data object AskMe : SubScreen
     data object PlanFilter : SubScreen
+    /** One switch for every feature: everyone when [scope] is empty, one app as "app:<package>". */
+    data class Controls(val scope: String = "") : SubScreen
     data object Schedule : SubScreen
     data object FlaggedSentences : SubScreen
 

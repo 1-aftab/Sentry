@@ -168,6 +168,9 @@ fun AutoReplyScreen() {
         JDivider()
         PlainRow("AI replies", if (aiDraft) "On" else "Off") { SentryNav.open(SubScreen.ReplyMode) }
         JDivider()
+        // One switch for everything Sentry does, for everyone, for an app or for a person.
+        PlainRow("Every feature", "One switch each") { SentryNav.open(SubScreen.Controls()) }
+        JDivider()
 
         LivePreview()
         SettingsLinks()

@@ -54,6 +54,7 @@ private val PAGES = listOf(
     Page("Chat summaries", "summary memory topics questions asked context retention", SubScreen.Summaries),
     Page("Ask me", "missing fact ask me check question answer notify holding line", SubScreen.AskMe),
     Page("Plan filter", "plan meeting time promise money paise phrases block drafted reply", SubScreen.PlanFilter),
+    Page("Controls", "control switch every feature on off one place app person overrides", SubScreen.Controls()),
 
     Page("AI", "ai gemini providers models settings group", SubScreen.SettingsAi),
     Page("Gemini key", "gemini api key ai studio paste", SubScreen.GeminiKey),
@@ -129,6 +130,7 @@ fun SettingsRepliesScreen() = GroupPage(
     listOf(
         "Apps" to { SentryNav.open(SubScreen.Apps) },
         "People" to { SentryNav.open(SubScreen.People) },
+        "Controls" to { SentryNav.open(SubScreen.Controls()) },
         "AI replies" to { SentryNav.open(SubScreen.ReplyMode) },
         "Intro messages" to { SentryNav.open(SubScreen.Intros) },
         "Know when to stop" to { SentryNav.open(SubScreen.StopWords) },

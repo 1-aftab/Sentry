@@ -26,6 +26,7 @@ Auto-replies that sound like you, plus AI chat and live voice, on your own Gemin
 | 💬 **Sounds like you** | Your profile, example replies, tone and language |
 | 🧠 **Knows your people** | Notes, nicknames, chat summaries and your current status |
 | ✋ **Holds back on plans** | Drafts that promise a time, meeting or money are stopped by a filter you can edit |
+| 🎚️ **Every switch, your call** | Ten features, each switchable for everyone, for one app, or for one person |
 | 🔁 **Has a backup** | Groq, OpenRouter or any OpenAI-compatible service if Gemini fails |
 | 🎙️ **Talks too** | AI chat and live voice calls |
 | 📊 **Shows its work** | Live feed, daily report and the reason for every skipped message |
@@ -39,7 +40,8 @@ Works with WhatsApp and WhatsApp Business. Telegram, Instagram, Messenger, Snapc
 3. **Settings → You → Me**: add your name, profile and example replies.
 4. **Replies → Open permissions**: allow notification access and unrestricted battery.
 5. **Settings → Replies → People**: exclude anyone Sentry should never answer.
-6. Tap **Resume**.
+6. **Settings → Replies → Controls**: a switch for every feature, in one place.
+7. Tap **Resume**.
 
 > **Android says “Restricted setting”?** Go to Settings → Apps → Sentry → ⋮ → Allow restricted settings.
 
